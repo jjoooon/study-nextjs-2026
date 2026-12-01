@@ -13,6 +13,7 @@ import { BulletList, BulletListItem } from '@common/BulletList';
 import { DialogBottomInfo } from '@common/DialogBottomInfo';
 import { TabPager } from '@common/TabPager';
 import { TableFold, TableFoldBody, TableFoldHead } from '@common/TableFold';
+import { PlanApplyDialog, type PlanApplyStepStatus } from '@features/PlanApplyDialog';
 import { Badge } from '@uiux/Badge';
 import { Button } from '@uiux/Button';
 import {
@@ -608,245 +609,280 @@ const Ltpz026 = () => {
   /** @description 피보험자 리스트 탭 제어를 위한 커스텀 훅 */
   const { tabs, active, setActive, handleRemove } = useTabs(DATA_TABS);
 
-  return (
-    <Dialog open>
-      <DialogContent showCloseButton resizable={true} size="xl">
-        {/* 1. 다이얼로그 헤더 영역: 팝업 타이틀 및 ID 정의 */}
-        <DialogHeader>
-          <DialogTitle>
-            <Typo tag={'strong'} variant={'heading-lg'}>
-              심사콕콕
-            </Typo>
-            <Typo tag={'p'} variant={'body-xl'}>
-              (Ltpz026)
-            </Typo>
-          </DialogTitle>
-        </DialogHeader>
+  /** @description 설계반영 다이얼로그 열림 및 상태 */
+  const [planApplyOpen, setPlanApplyOpen] = React.useState(false);
+  const [noticeStatus, setNoticeStatus] = React.useState<PlanApplyStepStatus>('idle');
+  const [reductionStatus, setReductionStatus] = React.useState<PlanApplyStepStatus>('idle');
 
-        {/* 2. 다이얼로그 본문 영역 */}
-        <DialogSection>
-          {/* 2-1. 피보험자별 탭 제어 탭페이저 (가로 스크롤 방식 탭 바) */}
-          <TabPager
-            data={tabs}
-            active={active}
-            setActive={setActive}
-            removable={false}
-            onRemove={handleRemove}
-            visibleCount={4}
-            variant="default"
-            getValue={(tab) => String(tab.value)}
-            renderTab={(tab) => <span>{tab.label}</span>}
-            renderDropdownItem={(tab, setActive, setVisibleStart, data, visibleCount) => {
-              const idx = data.findIndex((t) => String(t.value) === String(tab.value));
-              return (
-                <Button
-                  variant={'none'}
-                  key={String(tab.value)}
-                  onClick={() => {
-                    setActive(String(tab.value));
-                    if (idx !== -1) {
-                      const page = Math.floor(idx / visibleCount);
-                      setVisibleStart(page * visibleCount);
-                    }
-                  }}
-                  className="min-h-[2.8rem]! w-full rounded-none hover:bg-[var(--color-warning-10)]"
-                  style={idx > 0 ? { borderTop: '1px solid var(--color-gray-15)' } : undefined}
-                >
-                  <span className="flex items-start gap-2 w-full">
-                    <span className="block">{tab.name}</span>
-                  </span>
-                </Button>
-              );
-            }}
-          >
-            {active === 'tab1' ? (
-              /* [피보험자1 탭 활성화 시] 고지콕콕 안내대상 및 조건콕콕 상세 정보 레이아웃 */
-              <Grid placement="ss" className="w-full h-full pt-3 grid-rows-[1fr_auto]" gap={3}>
-                {/* 2-1-1. 상단 섹션: 고지콕콕 안내대상 그리드 */}
-                <Grid className="grid-rows-[auto_1fr]">
-                  <Grow placement="sc">
-                    <Typo tag={'strong'} variant={'heading-md'}>
-                      고지콕콕 안내대상
-                    </Typo>
-                    <Divider />
-                    <Badge color="green" variant="contained">
-                      {' '}
-                      Y
-                    </Badge>
-                    <Typo tag={'p'} variant={'body-sm'} color={'gray'}>
-                      안내 비대상 상품입니다.
-                    </Typo>
-                  </Grow>
-                  <div className="ag-theme-alpine inner-scroll" data-row={DummyData.length}>
-                    <AgGridReact<DummyDataType>
-                      getRowId={(params) => String(params.data.id)}
-                      noRowsOverlayComponent={AgGridEmptyComponent}
-                      rowData={DummyData}
-                      columnDefs={columnDefs}
-                      defaultColDef={{
-                        sortable: true,
-                        resizable: true,
-                        cellClass: 'text-center',
-                      }}
-                      // selection 설정
-                      rowSelection={{
-                        mode: 'multiRow',
-                        headerCheckbox: true,
-                        checkboxes: true,
-                        enableClickSelection: false,
-                      }}
-                      selectionColumnDef={{
-                        width: 30,
-                        cellClass: 'text-center editable-cell',
-                      }}
-                      onGridReady={(params) => {
-                        params.api.forEachNode((node) => {
-                          if (node.data?.isChecked) {
-                            node.setSelected(true);
-                          }
-                        });
-                      }}
-                      domLayout="normal"
-                      tooltipShowMode="whenTruncated"
-                      tooltipShowDelay={0}
-                    />
-                  </div>
-                </Grid>
-                {/* 2-1-2. 중단 섹션: 조건콕콕 (제한 담보 / 보험료 할증 / 부담보 부위) 3분할 그리드 */}
-                <Grid className="w-full grid-rows-[1fr_auto]" gap={2}>
-                  <Grid className="w-full grid-rows-[auto_1fr]">
+  const handleOpenPlanApply = (): void => {
+    setNoticeStatus('idle');
+    setReductionStatus('idle');
+    setPlanApplyOpen(true);
+  };
+
+  const handleStartPlanApply = (): void => {
+    // TODO: 실제 개발 시 API 응답 결과에 따라 noticeStatus, reductionStatus를 업데이트하세요.
+    setNoticeStatus('processing');
+    setTimeout(() => {
+      setNoticeStatus('success');
+      setReductionStatus('processing');
+    }, 1500);
+    setTimeout(() => {
+      setReductionStatus('success');
+    }, 3000);
+  };
+
+  return (
+    <>
+      <Dialog open>
+        <DialogContent showCloseButton resizable={true} size="xl">
+          {/* 1. 다이얼로그 헤더 영역: 팝업 타이틀 및 ID 정의 */}
+          <DialogHeader>
+            <DialogTitle>
+              <Typo tag={'strong'} variant={'heading-lg'}>
+                심사콕콕
+              </Typo>
+              <Typo tag={'p'} variant={'body-xl'}>
+                (Ltpz026)
+              </Typo>
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* 2. 다이얼로그 본문 영역 */}
+          <DialogSection>
+            {/* 2-1. 피보험자별 탭 제어 탭페이저 (가로 스크롤 방식 탭 바) */}
+            <TabPager
+              data={tabs}
+              active={active}
+              setActive={setActive}
+              removable={false}
+              onRemove={handleRemove}
+              visibleCount={4}
+              variant="default"
+              getValue={(tab) => String(tab.value)}
+              renderTab={(tab) => <span>{tab.label}</span>}
+              renderDropdownItem={(tab, setActive, setVisibleStart, data, visibleCount) => {
+                const idx = data.findIndex((t) => String(t.value) === String(tab.value));
+                return (
+                  <Button
+                    variant={'none'}
+                    key={String(tab.value)}
+                    onClick={() => {
+                      setActive(String(tab.value));
+                      if (idx !== -1) {
+                        const page = Math.floor(idx / visibleCount);
+                        setVisibleStart(page * visibleCount);
+                      }
+                    }}
+                    className="min-h-[2.8rem]! w-full rounded-none hover:bg-[var(--color-warning-10)]"
+                    style={idx > 0 ? { borderTop: '1px solid var(--color-gray-15)' } : undefined}
+                  >
+                    <span className="flex items-start gap-2 w-full">
+                      <span className="block">{tab.name}</span>
+                    </span>
+                  </Button>
+                );
+              }}
+            >
+              {active === 'tab1' ? (
+                /* [피보험자1 탭 활성화 시] 고지콕콕 안내대상 및 조건콕콕 상세 정보 레이아웃 */
+                <Grid placement="ss" className="w-full h-full pt-3 grid-rows-[1fr_auto]" gap={3}>
+                  {/* 2-1-1. 상단 섹션: 고지콕콕 안내대상 그리드 */}
+                  <Grid className="grid-rows-[auto_1fr]">
                     <Grow placement="sc">
                       <Typo tag={'strong'} variant={'heading-md'}>
-                        조건콕콕
+                        고지콕콕 안내대상
+                      </Typo>
+                      <Divider />
+                      <Badge color="green" variant="contained">
+                        {' '}
+                        Y
+                      </Badge>
+                      <Typo tag={'p'} variant={'body-sm'} color={'gray'}>
+                        안내 비대상 상품입니다.
                       </Typo>
                     </Grow>
-                    <Grid gap={3} className="w-full grid-cols-[1fr_1fr_1fr] min-h-[20.7rem]">
-                      {/* [그리드 A] 제한 담보 리스트 */}
-                      <Grid className="grid-rows-[auto_1fr]">
-                        <Grow placement="sc">
-                          <Typo tag={'strong'} variant={'body-sm'} icon={'dot'} weight={'bold'} color={'default'}>
-                            제한 담보
-                          </Typo>
-                          <Badge color="primary" variant="contained">
-                            {rowDataT1.length}개
-                          </Badge>
-                        </Grow>
-                        <div className="ag-theme-alpine inner-scroll" data-row={DummyData.length}>
-                          <AgGridReact<DummyDataTypeT1>
-                            getRowId={(params) => String(params.data.id)}
-                            noRowsOverlayComponent={AgGridEmptyComponent}
-                            rowData={rowDataT1}
-                            columnDefs={columnDefsT1}
-                            defaultColDef={{
-                              sortable: true,
-                              resizable: true,
-                            }}
-                            domLayout={'normal'}
-                            tooltipShowMode="whenTruncated"
-                            tooltipShowDelay={0}
-                          />
-                        </div>
-                      </Grid>
-                      {/* [그리드 B] 보험료 할증 리스트 */}
-                      <Grid className="grid-rows-[auto_1fr] inner-scroll" data-row={DummyData.length}>
-                        <Grow placement="sc">
-                          <Typo tag={'strong'} variant={'body-sm'} icon={'dot'} weight={'bold'} color={'default'}>
-                            보험료 할증
-                          </Typo>
-                          <Badge color="primary" variant="contained">
-                            {rowDataT2.length}개
-                          </Badge>
-                        </Grow>
-                        <div className="ag-theme-alpine inner-scroll" data-row={DummyData.length}>
-                          <AgGridReact<DummyDataTypeT2>
-                            getRowId={(params) => String(params.data.id)}
-                            noRowsOverlayComponent={AgGridEmptyComponent}
-                            rowData={rowDataT2}
-                            columnDefs={columnDefsT2}
-                            defaultColDef={{
-                              sortable: true,
-                              resizable: true,
-                            }}
-                            domLayout={'normal'}
-                          />
-                        </div>
-                      </Grid>
-                      {/* [그리드 C] 부담보(부위/질병) 리스트 */}
-                      <Grid className="grid-rows-[auto_1fr]">
-                        <Grow placement="sc">
-                          <Typo tag={'strong'} variant={'body-sm'} icon={'dot'} weight={'bold'} color={'default'}>
-                            부담보(부위/질병)
-                          </Typo>
-                          <Badge color="primary" variant="contained">
-                            {rowDataT3.length}개
-                          </Badge>
-                        </Grow>
-                        <div className="w-full ag-theme-alpine inner-scroll" data-row={DummyData.length}>
-                          <AgGridReact<DummyDataTypeT3>
-                            getRowId={(params) => String(params.data.id)}
-                            noRowsOverlayComponent={AgGridEmptyComponent}
-                            rowData={rowDataT3}
-                            columnDefs={columnDefsT3}
-                            defaultColDef={{
-                              sortable: true,
-                              resizable: true,
-                            }}
-                            domLayout={'normal'}
-                          />
-                        </div>
+                    <div className="ag-theme-alpine inner-scroll" data-row={DummyData.length}>
+                      <AgGridReact<DummyDataType>
+                        getRowId={(params) => String(params.data.id)}
+                        noRowsOverlayComponent={AgGridEmptyComponent}
+                        rowData={DummyData}
+                        columnDefs={columnDefs}
+                        defaultColDef={{
+                          sortable: true,
+                          resizable: true,
+                          cellClass: 'text-center',
+                        }}
+                        // selection 설정
+                        rowSelection={{
+                          mode: 'multiRow',
+                          headerCheckbox: true,
+                          checkboxes: true,
+                          enableClickSelection: false,
+                        }}
+                        selectionColumnDef={{
+                          width: 30,
+                          cellClass: 'text-center editable-cell',
+                        }}
+                        onGridReady={(params) => {
+                          params.api.forEachNode((node) => {
+                            if (node.data?.isChecked) {
+                              node.setSelected(true);
+                            }
+                          });
+                        }}
+                        domLayout="normal"
+                        tooltipShowMode="whenTruncated"
+                        tooltipShowDelay={0}
+                      />
+                    </div>
+                  </Grid>
+                  {/* 2-1-2. 중단 섹션: 조건콕콕 (제한 담보 / 보험료 할증 / 부담보 부위) 3분할 그리드 */}
+                  <Grid className="w-full grid-rows-[1fr_auto]" gap={2}>
+                    <Grid className="w-full grid-rows-[auto_1fr]">
+                      <Grow placement="sc">
+                        <Typo tag={'strong'} variant={'heading-md'}>
+                          조건콕콕
+                        </Typo>
+                      </Grow>
+                      <Grid gap={3} className="w-full grid-cols-[1fr_1fr_1fr] min-h-[20.7rem]">
+                        {/* [그리드 A] 제한 담보 리스트 */}
+                        <Grid className="grid-rows-[auto_1fr]">
+                          <Grow placement="sc">
+                            <Typo tag={'strong'} variant={'body-sm'} icon={'dot'} weight={'bold'} color={'default'}>
+                              제한 담보
+                            </Typo>
+                            <Badge color="primary" variant="contained">
+                              {rowDataT1.length}개
+                            </Badge>
+                          </Grow>
+                          <div className="ag-theme-alpine inner-scroll" data-row={DummyData.length}>
+                            <AgGridReact<DummyDataTypeT1>
+                              getRowId={(params) => String(params.data.id)}
+                              noRowsOverlayComponent={AgGridEmptyComponent}
+                              rowData={rowDataT1}
+                              columnDefs={columnDefsT1}
+                              defaultColDef={{
+                                sortable: true,
+                                resizable: true,
+                              }}
+                              domLayout={'normal'}
+                              tooltipShowMode="whenTruncated"
+                              tooltipShowDelay={0}
+                            />
+                          </div>
+                        </Grid>
+                        {/* [그리드 B] 보험료 할증 리스트 */}
+                        <Grid className="grid-rows-[auto_1fr] inner-scroll" data-row={DummyData.length}>
+                          <Grow placement="sc">
+                            <Typo tag={'strong'} variant={'body-sm'} icon={'dot'} weight={'bold'} color={'default'}>
+                              보험료 할증
+                            </Typo>
+                            <Badge color="primary" variant="contained">
+                              {rowDataT2.length}개
+                            </Badge>
+                          </Grow>
+                          <div className="ag-theme-alpine inner-scroll" data-row={DummyData.length}>
+                            <AgGridReact<DummyDataTypeT2>
+                              getRowId={(params) => String(params.data.id)}
+                              noRowsOverlayComponent={AgGridEmptyComponent}
+                              rowData={rowDataT2}
+                              columnDefs={columnDefsT2}
+                              defaultColDef={{
+                                sortable: true,
+                                resizable: true,
+                              }}
+                              domLayout={'normal'}
+                            />
+                          </div>
+                        </Grid>
+                        {/* [그리드 C] 부담보(부위/질병) 리스트 */}
+                        <Grid className="grid-rows-[auto_1fr]">
+                          <Grow placement="sc">
+                            <Typo tag={'strong'} variant={'body-sm'} icon={'dot'} weight={'bold'} color={'default'}>
+                              부담보(부위/질병)
+                            </Typo>
+                            <Badge color="primary" variant="contained">
+                              {rowDataT3.length}개
+                            </Badge>
+                          </Grow>
+                          <div className="w-full ag-theme-alpine inner-scroll" data-row={DummyData.length}>
+                            <AgGridReact<DummyDataTypeT3>
+                              getRowId={(params) => String(params.data.id)}
+                              noRowsOverlayComponent={AgGridEmptyComponent}
+                              rowData={rowDataT3}
+                              columnDefs={columnDefsT3}
+                              defaultColDef={{
+                                sortable: true,
+                                resizable: true,
+                              }}
+                              domLayout={'normal'}
+                            />
+                          </div>
+                        </Grid>
                       </Grid>
                     </Grid>
+                    {/* 2-1-3. 하단 섹션: 설계반영 시 유의사항 안내 상자 */}
+                    <Gcol className="w-full" placement="ss" variant="box-info">
+                      <Typo variant={'body-sm'} icon={'info'}>
+                        <b>설계반영 시 유의사항</b>
+                      </Typo>
+                      <BulletList>
+                        <BulletListItem size={'sm'} type={'dot'}>
+                          <b>설계반영 클릭시 자동 처리됩니다. 이외의 사항은 심사요청이후 재확인바랍니다.</b>
+                        </BulletListItem>
+                        <BulletListItem size={'sm'} type={'dot'}>
+                          고지필요대상 : 알릴 사항 자동입력
+                        </BulletListItem>
+                        <BulletListItem size={'sm'} type={'dot'}>
+                          제한담보 : 일괄조정 & 연관담보 동시 조정
+                        </BulletListItem>
+                      </BulletList>
+                    </Gcol>
                   </Grid>
-                  {/* 2-1-3. 하단 섹션: 설계반영 시 유의사항 안내 상자 */}
-                  <Gcol className="w-full" placement="ss" variant="box-info">
-                    <Typo variant={'body-sm'} icon={'info'}>
-                      <b>설계반영 시 유의사항</b>
-                    </Typo>
-                    <BulletList>
-                      <BulletListItem size={'sm'} type={'dot'}>
-                        <b>설계반영 클릭시 자동 처리됩니다. 이외의 사항은 심사요청이후 재확인바랍니다.</b>
-                      </BulletListItem>
-                      <BulletListItem size={'sm'} type={'dot'}>
-                        고지필요대상 : 알릴 사항 자동입력
-                      </BulletListItem>
-                      <BulletListItem size={'sm'} type={'dot'}>
-                        제한담보 : 일괄조정 & 연관담보 동시 조정
-                      </BulletListItem>
-                    </BulletList>
-                  </Gcol>
                 </Grid>
-              </Grid>
-            ) : (
-              <Grid placement="ss" className="w-full h-full" gap={3}>
-                <TableFold>
-                  <TableFoldHead title="" />
-                  <TableFoldBody></TableFoldBody>
-                </TableFold>
-              </Grid>
-            )}
-          </TabPager>
-        </DialogSection>
-        {/* 3. 다이얼로그 푸터 영역: 심사요청, 설계반영 실행 및 닫기 버튼 */}
-        <DialogFooter>
-          <DialogFooterArea>
-            <Grow>
-              <Button variant={'contained'} size={'xl'} color={'primary'}>
-                심사요청
-              </Button>
-              <Button variant={'contained'} size={'xl'} color={'primary'}>
-                설계반영
-              </Button>
-              <DialogClose asChild>
-                <Button variant={'outlined'} size={'xl'} color={'gray-light'}>
-                  닫기
+              ) : (
+                <Grid placement="ss" className="w-full h-full" gap={3}>
+                  <TableFold>
+                    <TableFoldHead title="" />
+                    <TableFoldBody></TableFoldBody>
+                  </TableFold>
+                </Grid>
+              )}
+            </TabPager>
+          </DialogSection>
+          {/* 3. 다이얼로그 푸터 영역: 심사요청, 설계반영 실행 및 닫기 버튼 */}
+          <DialogFooter>
+            <DialogFooterArea>
+              <Grow>
+                <Button variant={'contained'} size={'xl'} color={'primary'}>
+                  심사요청
                 </Button>
-              </DialogClose>
-            </Grow>
-          </DialogFooterArea>
-          <DialogBottomInfo />
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                <Button variant={'contained'} size={'xl'} color={'primary'} onClick={handleOpenPlanApply}>
+                  설계반영
+                </Button>
+                <DialogClose asChild>
+                  <Button variant={'outlined'} size={'xl'} color={'gray-light'}>
+                    닫기
+                  </Button>
+                </DialogClose>
+              </Grow>
+            </DialogFooterArea>
+            <DialogBottomInfo />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <PlanApplyDialog
+        open={planApplyOpen}
+        onOpenChange={setPlanApplyOpen}
+        noticeStatus={noticeStatus}
+        reductionStatus={reductionStatus}
+        onStart={handleStartPlanApply}
+        onNoticeNavigate={() => setPlanApplyOpen(false)}
+        onReductionNavigate={() => setPlanApplyOpen(false)}
+        onConfirm={() => setPlanApplyOpen(false)}
+      />
+    </>
   );
 };
 

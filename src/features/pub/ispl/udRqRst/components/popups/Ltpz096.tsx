@@ -11,6 +11,7 @@ import { Gcol, Grid, Grow, Typo } from '@atoms';
 import { DialogBottomInfo } from '@common/DialogBottomInfo';
 import { FormCell, FormRow, FormTable } from '@common/FormTable';
 import { TableFold, TableFoldBody, TableFoldHead } from '@common/TableFold';
+import { PlanApplyDialog, type PlanApplyStepStatus } from '@features/PlanApplyDialog';
 import { Badge } from '@uiux/Badge';
 import { Button } from '@uiux/Button';
 import { CheckboxGroup, CheckboxGroupItem } from '@uiux/Checkbox';
@@ -163,6 +164,29 @@ const Ltpz096 = () => {
 
   // 보완요청 체크박스 그룹 상태
   const [requestCheck] = React.useState<string[]>(['고지', '제한담보', '고지유형변경', '서류', '검토불가', '기타']);
+
+  // 설계반영 다이얼로그 열림 및 상태
+  const [planApplyOpen, setPlanApplyOpen] = React.useState(false);
+  const [noticeStatus, setNoticeStatus] = React.useState<PlanApplyStepStatus>('idle');
+  const [reductionStatus, setReductionStatus] = React.useState<PlanApplyStepStatus>('idle');
+
+  const handleOpenPlanApply = (): void => {
+    setNoticeStatus('idle');
+    setReductionStatus('idle');
+    setPlanApplyOpen(true);
+  };
+
+  const handleStartPlanApply = (): void => {
+    // TODO: 실제 개발 시 API 응답 결과에 따라 noticeStatus, reductionStatus를 업데이트하세요.
+    setNoticeStatus('processing');
+    setTimeout(() => {
+      setNoticeStatus('success');
+      setReductionStatus('processing');
+    }, 1500);
+    setTimeout(() => {
+      setReductionStatus('success');
+    }, 3000);
+  };
   // AgGrid Column
   const columnDefs1: ColDef<DummyDataType1>[] = [
     {
@@ -240,132 +264,144 @@ const Ltpz096 = () => {
   ];
 
   return (
-    <Dialog open>
-      <DialogContent showCloseButton resizable={true} size="xl">
-        <DialogHeader>
-          <DialogTitle>
-            <Typo tag={'strong'} variant={'heading-lg'}>
-              심사결과 상세보기
-            </Typo>
-            <Typo tag={'p'} variant={'body-xl'}>
-              (Ltpz096)
-            </Typo>
-          </DialogTitle>
-        </DialogHeader>
-        <DialogSection className="grid-rows-[auto_auto_1fr_1fr_auto_auto] gap-3">
-          <Grow className="w-full" variant="box-round" placement={'ss'}>
-            <FormTable caption="심사결과 상세 테이블" variant="head">
-              <FormRow>
-                <FormCell title={'심사결과'}>
-                  <Grow gap={3} placement="sc">
-                    <Input value={'보완요청'} variant="info" readOnly />
-                    <CheckboxGroup className="gap-3" value={requestCheck} disabled={true} width={'auto'}>
-                      <CheckboxGroupItem value="고지">고지</CheckboxGroupItem>
-                      <CheckboxGroupItem value="제한담보">제한담보</CheckboxGroupItem>
-                      <CheckboxGroupItem value="고지유형변경">고지유형변경</CheckboxGroupItem>
-                      <CheckboxGroupItem value="서류">서류</CheckboxGroupItem>
-                      <CheckboxGroupItem value="검토불가">검토불가</CheckboxGroupItem>
-                      <CheckboxGroupItem value="기타">기타</CheckboxGroupItem>
-                    </CheckboxGroup>
-                  </Grow>
-                </FormCell>
-              </FormRow>
-            </FormTable>
-          </Grow>
-          <Textarea
-            value="[시스템심사 : 보완요청] - 대장직장용종 : [수술無_불가] 고지해당 안되는 유형으로 변경바랍니다.(질병 및 상해 전담보)"
-            readOnly
-          />
-          <Grid className="grid-rows-[1fr_auto_auto]" gap={2}>
-            <TableFold variant="default">
-              <TableFoldHead title="질병고지" />
-              <TableFoldBody>
-                <div className="ag-theme-alpine inner-scroll" data-row={rowData1.length}>
-                  <AgGridReact<DummyDataType1>
-                    getRowId={(params) => String(params.data.id)}
-                    noRowsOverlayComponent={AgGridEmptyComponent}
-                    rowData={rowData1}
-                    columnDefs={columnDefs1}
-                    defaultColDef={{
-                      sortable: true,
-                      resizable: true,
-                      cellClass: 'text-center',
-                    }}
-                    domLayout={'normal'}
-                    tooltipShowMode="whenTruncated"
-                    tooltipShowDelay={0}
-                  />
-                </div>
-              </TableFoldBody>
-            </TableFold>
-            <Gcol className="w-full" placement="ss" variant="box-warning">
-              <Typo icon="warning" variant="body-sm">
-                설계반영 클릭시 아래 사항에 대해서는 자동 반영됩니다.
+    <>
+      <Dialog open>
+        <DialogContent showCloseButton resizable={true} size="xl">
+          <DialogHeader>
+            <DialogTitle>
+              <Typo tag={'strong'} variant={'heading-lg'}>
+                심사결과 상세보기
               </Typo>
-              <Typo icon="warning" variant="body-sm">
-                일부 자동입력 가능한 영역만 적용되므로 꼭 입력사항을 재확인바랍니다.
+              <Typo tag={'p'} variant={'body-xl'}>
+                (Ltpz096)
               </Typo>
-            </Gcol>
+            </DialogTitle>
+          </DialogHeader>
+          <DialogSection className="grid-rows-[auto_auto_1fr_1fr_auto_auto] gap-3">
+            <Grow className="w-full" variant="box-round" placement={'ss'}>
+              <FormTable caption="심사결과 상세 테이블" variant="head">
+                <FormRow>
+                  <FormCell title={'심사결과'}>
+                    <Grow gap={3} placement="sc">
+                      <Input value={'보완요청'} variant="info" readOnly />
+                      <CheckboxGroup className="gap-3" value={requestCheck} disabled={true} width={'auto'}>
+                        <CheckboxGroupItem value="고지">고지</CheckboxGroupItem>
+                        <CheckboxGroupItem value="제한담보">제한담보</CheckboxGroupItem>
+                        <CheckboxGroupItem value="고지유형변경">고지유형변경</CheckboxGroupItem>
+                        <CheckboxGroupItem value="서류">서류</CheckboxGroupItem>
+                        <CheckboxGroupItem value="검토불가">검토불가</CheckboxGroupItem>
+                        <CheckboxGroupItem value="기타">기타</CheckboxGroupItem>
+                      </CheckboxGroup>
+                    </Grow>
+                  </FormCell>
+                </FormRow>
+              </FormTable>
+            </Grow>
             <Textarea
               value="[시스템심사 : 보완요청] - 대장직장용종 : [수술無_불가] 고지해당 안되는 유형으로 변경바랍니다.(질병 및 상해 전담보)"
               readOnly
             />
-          </Grid>
-          <Grid placement="ss" className="grid-rows-[auto_1fr]">
-            <Grow placement="sc">
-              <Typo tag={'strong'} variant={'heading-md'}>
-                제한 담보
-              </Typo>
-              <Badge color="primary" variant="contained">
-                {rowData2.length}개
-              </Badge>
-            </Grow>
-            <div className="ag-theme-alpine inner-scroll" data-row={rowData2.length}>
-              <AgGridReact<DummyDataType2>
-                getRowId={(params) => String(params.data.id)}
-                noRowsOverlayComponent={AgGridEmptyComponent}
-                rowData={rowData2}
-                columnDefs={columnDefs2}
-                defaultColDef={{
-                  sortable: true,
-                  resizable: true,
-                }}
-                domLayout={'normal'}
-                tooltipShowMode="whenTruncated"
-                tooltipShowDelay={0}
+            <Grid className="grid-rows-[1fr_auto_auto]" gap={2}>
+              <TableFold variant="default">
+                <TableFoldHead title="질병고지" />
+                <TableFoldBody>
+                  <div className="ag-theme-alpine inner-scroll" data-row={rowData1.length}>
+                    <AgGridReact<DummyDataType1>
+                      getRowId={(params) => String(params.data.id)}
+                      noRowsOverlayComponent={AgGridEmptyComponent}
+                      rowData={rowData1}
+                      columnDefs={columnDefs1}
+                      defaultColDef={{
+                        sortable: true,
+                        resizable: true,
+                        cellClass: 'text-center',
+                      }}
+                      domLayout={'normal'}
+                      tooltipShowMode="whenTruncated"
+                      tooltipShowDelay={0}
+                    />
+                  </div>
+                </TableFoldBody>
+              </TableFold>
+              <Gcol className="w-full" placement="ss" variant="box-warning">
+                <Typo icon="warning" variant="body-sm">
+                  설계반영 클릭시 아래 사항에 대해서는 자동 반영됩니다.
+                </Typo>
+                <Typo icon="warning" variant="body-sm">
+                  일부 자동입력 가능한 영역만 적용되므로 꼭 입력사항을 재확인바랍니다.
+                </Typo>
+              </Gcol>
+              <Textarea
+                value="[시스템심사 : 보완요청] - 대장직장용종 : [수술無_불가] 고지해당 안되는 유형으로 변경바랍니다.(질병 및 상해 전담보)"
+                readOnly
               />
-            </div>
-          </Grid>
-          <TableFold>
-            <TableFoldHead title="고지유형변경" />
-            <TableFoldBody>
-              <Textarea value="" readOnly />
-            </TableFoldBody>
-          </TableFold>
-          <TableFold>
-            <TableFoldHead title="서류" />
-            <TableFoldBody>
-              <Textarea value="" readOnly />
-            </TableFoldBody>
-          </TableFold>
-        </DialogSection>
-        <DialogFooter>
-          <DialogFooterArea>
-            <Grow>
-              <Button variant={'contained'} size={'xl'} color={'primary'}>
-                설계반영
-              </Button>
-              <DialogClose asChild>
-                <Button variant={'outlined'} size={'xl'} color={'gray-light'}>
-                  닫기
+            </Grid>
+            <Grid placement="ss" className="grid-rows-[auto_1fr]">
+              <Grow placement="sc">
+                <Typo tag={'strong'} variant={'heading-md'}>
+                  제한 담보
+                </Typo>
+                <Badge color="primary" variant="contained">
+                  {rowData2.length}개
+                </Badge>
+              </Grow>
+              <div className="ag-theme-alpine inner-scroll" data-row={rowData2.length}>
+                <AgGridReact<DummyDataType2>
+                  getRowId={(params) => String(params.data.id)}
+                  noRowsOverlayComponent={AgGridEmptyComponent}
+                  rowData={rowData2}
+                  columnDefs={columnDefs2}
+                  defaultColDef={{
+                    sortable: true,
+                    resizable: true,
+                  }}
+                  domLayout={'normal'}
+                  tooltipShowMode="whenTruncated"
+                  tooltipShowDelay={0}
+                />
+              </div>
+            </Grid>
+            <TableFold>
+              <TableFoldHead title="고지유형변경" />
+              <TableFoldBody>
+                <Textarea value="" readOnly />
+              </TableFoldBody>
+            </TableFold>
+            <TableFold>
+              <TableFoldHead title="서류" />
+              <TableFoldBody>
+                <Textarea value="" readOnly />
+              </TableFoldBody>
+            </TableFold>
+          </DialogSection>
+          <DialogFooter>
+            <DialogFooterArea>
+              <Grow>
+                <Button variant={'contained'} size={'xl'} color={'primary'} onClick={handleOpenPlanApply}>
+                  설계반영
                 </Button>
-              </DialogClose>
-            </Grow>
-          </DialogFooterArea>
-          <DialogBottomInfo />
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+                <DialogClose asChild>
+                  <Button variant={'outlined'} size={'xl'} color={'gray-light'}>
+                    닫기
+                  </Button>
+                </DialogClose>
+              </Grow>
+            </DialogFooterArea>
+            <DialogBottomInfo />
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <PlanApplyDialog
+        open={planApplyOpen}
+        onOpenChange={setPlanApplyOpen}
+        noticeStatus={noticeStatus}
+        reductionStatus={reductionStatus}
+        onStart={handleStartPlanApply}
+        onNoticeNavigate={() => setPlanApplyOpen(false)}
+        onReductionNavigate={() => setPlanApplyOpen(false)}
+        onConfirm={() => setPlanApplyOpen(false)}
+      />
+    </>
   );
 };
 

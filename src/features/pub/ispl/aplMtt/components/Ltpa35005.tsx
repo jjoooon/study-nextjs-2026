@@ -530,7 +530,7 @@ export const Ltpa35005 = () => {
                       </FormCell>
                       <FormCell title={'실소유자 확인'}>
                         <Grow placement="bwc">
-                          <RadioGroup defaultValue="계약자가 실소유자임" required>
+                          <RadioGroup defaultValue="계약자가 실소유자임" required disabled>
                             {[
                               { value: '계약자가 실소유자임', label: '계약자가 실소유자임' },
                               { value: '실소유자 아님', label: '실소유자 아님' },

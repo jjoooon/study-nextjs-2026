@@ -107,6 +107,8 @@ const radioGroupItemVariants = cva(
   disabled:opacity-100 
   disabled:border-[var(--color-gray-15)] 
   disabled:bg-[var(--color-gray-10)] 
+  disabled:data-[required=true]:border-[var(--color-gray-15)] 
+  disabled:data-[required=true]:bg-[var(--color-gray-10)] 
   disabled:data-[state=checked]:border-[var(--color-gray-15)]`,
   {
     variants: {
@@ -651,7 +653,7 @@ const RadioGroupItem = React.forwardRef<
               : 'relative whitespace-nowrap',
             isError &&
               'bg-[var(--color-input-surface-error)]! border-[var(--color-input-border-error)]! border-[0.2rem]!',
-            isRequired && 'data-[state=checked]:border-[var(--color-input-border-highlight)]',
+            isRequired && !isDisabled && 'data-[state=checked]:border-[var(--color-input-border-highlight)]',
             isButton && resolvedSize !== 'xl' && 'pl-[2.2rem]',
             className
           )}
