@@ -11,6 +11,7 @@ import { cn } from '@/shared/lib/shadcn/utils';
 import { numberValueFormatter, createTooltipValueGetter, useDynamicColumnWidths } from '@aggrid';
 import { Grow, Typo, Gcol, Grid } from '@atoms';
 import { DialogBottomInfo } from '@common/DialogBottomInfo';
+import { Spinner } from '@common/SpinnerRoot';
 import { HeaderWithUnit } from '@grid/HeadRenderers';
 
 import { Ai2Icon, CheckIcon } from '@icons';
@@ -826,7 +827,18 @@ const PLAN_COLS: Array<{
  *   3. 탭 클릭 시 선택한 플랜을 활성화(`selectedPlan`)하고 하단 합계행(`sumRow`)과 연계 계산
  */
 
-const Ltpz068 = () => {
+const LOADING_TEXTS: string[] = [
+  'AI가 인수지침 위배 항목을 분석하고 있습니다.',
+  '최적의 담보 조정안을 탐색하고 있습니다.',
+  '위배 해소 결과를 정리하고 있습니다.',
+];
+
+interface Ltpz068Props {
+  /** 그리드 영역 로딩 스피너 노출 여부 */
+  isLoading?: boolean;
+}
+
+const Ltpz068 = ({ isLoading = true }: Ltpz068Props) => {
   // 담보 목록 로우 데이터
   const [rowData] = React.useState<DummyDataType[]>(DummyData);
   // 현재 체크(선택)된 추천 해소안 플랜 상태
@@ -843,8 +855,12 @@ const Ltpz068 = () => {
         result[key] = false;
         continue;
       }
-      const hasLeft = leftField ? rowData.some((row) => row[leftField] !== null && row[leftField] !== undefined) : false;
-      const hasRight = rightField ? rowData.some((row) => row[rightField] !== null && row[rightField] !== undefined) : false;
+      const hasLeft = leftField
+        ? rowData.some((row) => row[leftField] !== null && row[leftField] !== undefined)
+        : false;
+      const hasRight = rightField
+        ? rowData.some((row) => row[rightField] !== null && row[rightField] !== undefined)
+        : false;
       result[key] = hasLeft || hasRight;
     }
     return result;
@@ -1141,7 +1157,11 @@ const Ltpz068 = () => {
                               {res.map((v) => {
                                 const badgeColor = v === '당사누적' ? 'green' : v === '업계누적' ? 'blue' : 'orange';
                                 return (
-                                  <Badge key={v} color={badgeColor} className="h-[2.4rem] w-full text-[1.3rem] font-bold">
+                                  <Badge
+                                    key={v}
+                                    color={badgeColor}
+                                    className="h-[2.4rem] w-full text-[1.3rem] font-bold"
+                                  >
                                     <CheckIcon />
                                     {v}
                                   </Badge>
@@ -1193,6 +1213,11 @@ const Ltpz068 = () => {
                 getRowStyle={(params) => (params.node.rowPinned ? { fontWeight: 'bold' } : undefined)}
               />
             </div>
+            {isLoading && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center bg-white">
+                <Spinner texts={LOADING_TEXTS} interval={2000} />
+              </div>
+            )}
           </div>
         </DialogSection>
 

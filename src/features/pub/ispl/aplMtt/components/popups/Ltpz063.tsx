@@ -353,12 +353,21 @@ const isMainRefundRow = (row: { type: string | number } | undefined) => getTypeL
 const isMainInterestRateRow = (row: { type: string | number } | undefined) =>
   getTypeLabel(row).includes('예정이자율') || getTypeLabel(row).includes('공시이율');
 
+// 숫자(콤마/소수점/부호) 또는 숫자+단위(%, 원) 형태인지 판별
+const isNumericDisplayValue = (value: GridCellValue): boolean => {
+  if (typeof value === 'number') return true;
+  if (typeof value !== 'string') return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return /^-?[\d,]+(\.\d+)?\s*(%|원)?$/.test(trimmed);
+};
+
 // 중앙 정렬에 말줄임 시 뒤만 잘리도록 처리할 행(상품명, 회사명, 피보험자, 납입주기/기간, 보험목적, 면책사유 등)
 const getValueCellClass = <TData extends { type: string | number }>(params: CellClassParams<TData>) => {
   if (isCenterTruncateTargetRow(params.data)) {
     return 'flex items-center text-center [&_.ag-input-field-input]:text-left bg-[var(--color-warning-5)]! truncate-no';
   }
-  return isLeftAlignTargetRow(params.data)
+  return isLeftAlignTargetRow(params.data) && isNumericDisplayValue(params.value)
     ? 'text-right [&_.ag-input-field-input]:text-right bg-[var(--color-warning-5)]! truncate-no'
     : 'text-center [&_.ag-input-field-input]:text-center bg-[var(--color-warning-5)]! truncate-no';
 };
@@ -370,7 +379,7 @@ const getSelectableValueCellClass = <TData extends { type: string | number }>(pa
   if (isCenterTruncateTargetRow(params.data)) {
     return 'text-center [&_.ag-input-field-input]:text-left truncate-no';
   }
-  return isLeftAlignTargetRow(params.data)
+  return isLeftAlignTargetRow(params.data) && isNumericDisplayValue(params.value)
     ? 'text-right [&_.ag-input-field-input]:text-right truncate-no'
     : 'text-center [&_.ag-input-field-input]:text-center truncate-no';
 };
@@ -452,6 +461,9 @@ const getValueWithUnit = (row: { type: string | number } | undefined, value: Gri
   }
 
   if (getTypeLabel(row) === '해약환급률/기준연월' || getTypeLabel(row) === '예정이자율 중 공시이율/기준연월') {
+    if (!isNumericDisplayValue(trimmed)) {
+      return trimmed;
+    }
     return trimmed.endsWith('%') ? trimmed : `${trimmed}%`;
   }
 
@@ -521,10 +533,11 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
 
   const isRefund = isMainRefundRow(params.data);
   const isRate = isMainInterestRateRow(params.data);
-  const unitSymbol = isRefund ? '원' : isRate ? '%' : '';
+  const unitSymbol = isRefund || isRate ? '%' : '';
 
   const rawValue = params.value == null ? '' : String(params.value);
   const leftContent = getValueWithUnit(params.data, params.value);
+  const isLeftNumeric = isNumericDisplayValue(leftContent);
   const dateValue = params.data?.[baseYmKey] ?? params.data?.baseYm ?? '';
   const rightContent = dateValue;
 
@@ -590,9 +603,7 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('close-all-split-cells', { detail: cellId }));
     let initVal = rawValue;
-    if (isRefund) {
-      initVal = formatNumberWithComma(initVal.replace(/원/g, '').trim());
-    } else if (isRate) {
+    if (isRefund || isRate) {
       initVal = initVal.replace(/%/g, '').trim();
     }
     setEditorValue(initVal);
@@ -602,13 +613,8 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
   const handleSaveLeft = (val: string) => {
     setIsEditingLeft(false);
     let finalVal = val.trim();
-    if (finalVal.length > 0) {
-      if (isRefund) {
-        const numOnly = finalVal.replace(/원/g, '').trim();
-        finalVal = `${formatNumberWithComma(numOnly)}원`;
-      } else if (isRate) {
-        finalVal = finalVal.endsWith('%') ? finalVal : `${finalVal}%`;
-      }
+    if (finalVal.length > 0 && (isRefund || isRate) && isNumericDisplayValue(finalVal)) {
+      finalVal = finalVal.endsWith('%') ? finalVal : `${finalVal}%`;
     }
     if (params.node && params.data && fieldKey) {
       params.node.setData({
@@ -652,18 +658,18 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
     handleSaveLeft(editorValue);
   };
 
+  const isEditorNumeric = editorValue.trim().length === 0 || isNumericDisplayValue(editorValue);
+
   return (
     <div ref={containerRef} className="w-full flex h-full items-center">
       <Grid className="w-full grid-cols-[1fr_auto_1fr] h-full">
         {isEditingLeft ? (
-          <Grow className="">
+          <Grow placement={isEditorNumeric ? 'ec' : 'cc'} className={isEditorNumeric ? 'w-full pr-1' : 'w-full px-1'}>
             <input
-              className="ag-input-field-input ag-text-field-input min-w-0 flex-1 text-right! outline-none focus:border-primary-500 border border-gray-300 rounded px-1 text-xs "
+              className={`ag-input-field-input ag-text-field-input min-w-0 flex-1 ${isEditorNumeric ? 'text-right!' : 'text-center!'} outline-none focus:border-primary-500 border border-gray-300 rounded px-1 text-xs`}
               value={editorValue}
               onChange={(event) => {
-                const val = isRefund
-                  ? formatNumberWithComma(event.target.value.replace(/원/g, '').trim())
-                  : event.target.value.replace(/%/g, '').trim();
+                const val = event.target.value.replace(/%/g, '');
                 setEditorValue(val);
               }}
               onBlur={handleLeftBlur}
@@ -674,10 +680,14 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
               }}
               autoFocus
             />
-            {unitSymbol && <span className="shrink-0 text-xs">{unitSymbol}</span>}
+            {unitSymbol && isEditorNumeric && <span className="shrink-0 text-xs">{unitSymbol}</span>}
           </Grow>
         ) : (
-          <Grow className="" onClick={handleStartLeftEdit}>
+          <Grow
+            placement={isLeftNumeric ? 'ec' : 'cc'}
+            className={isLeftNumeric ? 'w-full justify-end text-right pr-2' : 'w-full justify-center text-center'}
+            onClick={handleStartLeftEdit}
+          >
             {leftContent || '\u00A0'}
           </Grow>
         )}
@@ -1189,11 +1199,11 @@ export const Ltpz063 = () => {
 
   return (
     <Dialog open>
-      <DialogContent showCloseButton resizable={true} size="2xl" className="h-full">
+      <DialogContent showCloseButton resizable={true} size="2xl" className="h-[77.1rem]">
         <DialogHeader>
           <DialogTitle>
             <Typo tag={'strong'} variant={'heading-lg'}>
-              비교안내확인서(타사용) 입력
+              유사계약현황
             </Typo>
             <Typo tag={'p'} variant={'body-xl'}>
               (LTPZ063)

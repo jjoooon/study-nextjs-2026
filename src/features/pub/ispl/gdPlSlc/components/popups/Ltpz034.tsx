@@ -449,6 +449,47 @@ const Ltpz034 = ({
   // 선택된 고지유형 ID 목록 상태 관리 (최대 3개 제한)
   const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
 
+  // 간편고지 입원/수술 정보(질병) 그리드 데이터 상태 관리 (미등록 모드 초기 진입 시 빈 상태)
+  const [diseaseRows, setDiseaseRows] = React.useState<DummyDataType[]>(() =>
+    isRegistered ? (dummyRows ?? DUMMY_DATA) : []
+  );
+
+  // 간편고지 테이블 원본 데이터 상태 관리 (등록 모드: 기본 데이터 표시 / 미등록 모드: 초기 빈 상태)
+  const [rawHealthRows, setRawHealthRows] = React.useState<HealthUnderwritingRow[]>(() =>
+    isRegistered ? (initialHealthRows ?? HEALTH_ROWS) : []
+  );
+
+  const prevIsRegisteredRef = React.useRef<boolean>(isRegistered);
+  React.useEffect(() => {
+    if (prevIsRegisteredRef.current !== isRegistered) {
+      prevIsRegisteredRef.current = isRegistered;
+      setDiseaseRows(isRegistered ? (dummyRows ?? DUMMY_DATA) : []);
+      setRawHealthRows(isRegistered ? (initialHealthRows ?? HEALTH_ROWS) : []);
+      setSelectedIds([]);
+    }
+  }, [isRegistered, dummyRows, initialHealthRows]);
+
+  // 질병 입력/수정 버튼 클릭 시 그리드에 데이터 반영
+  const handleFillDiseaseRows = React.useCallback((): void => {
+    setDiseaseRows(dummyRows && dummyRows.length > 0 ? dummyRows : DUMMY_DATA);
+  }, [dummyRows]);
+
+  // 고지유형 확인 버튼 클릭 시 우측 간편고지 테이블 데이터 표시
+  const handleCheckUnderwriting = React.useCallback((): void => {
+    if (diseaseRows.length === 0) {
+      toast.info('입원/수술 정보를 먼저 입력해 주세요.', { duration: 3000 });
+      return;
+    }
+    setRawHealthRows(initialHealthRows && initialHealthRows.length > 0 ? initialHealthRows : HEALTH_ROWS);
+  }, [diseaseRows.length, initialHealthRows]);
+
+  // 초기화 버튼 클릭 시 좌측 그리드, 우측 간편고지 테이블, 선택된 고지유형 모두 초기화
+  const handleResetDiseaseRows = React.useCallback((): void => {
+    setDiseaseRows([]);
+    setRawHealthRows([]);
+    setSelectedIds([]);
+  }, []);
+
   // 선택 개수 초과 안내 토스트 노출
   const showSelectionLimitToast = () => {
     toast.info('최대 3건의 고지유형을 선택해 주세요', { duration: 3000 });
@@ -474,7 +515,7 @@ const Ltpz034 = ({
   // 간편고지 데이터 가공: 각 고지유형 셀에 식별자 ID를 부여하고 선택 여부(checked)를 계산
   const healthRows = useMemo<HealthUnderwritingRow[]>(
     () =>
-      (initialHealthRows ?? HEALTH_ROWS).map((row, rowIndex) => ({
+      rawHealthRows.map((row, rowIndex) => ({
         ...row,
         data: row.data.map((item, colIndex) => {
           const id = item.id || `health-${rowIndex}-${colIndex}`;
@@ -485,7 +526,7 @@ const Ltpz034 = ({
           };
         }),
       })),
-    [initialHealthRows, selectedIds]
+    [rawHealthRows, selectedIds]
   );
 
   // 선택된 뱃지의 한글 라벨 조회를 빠르게 처리하기 위해 ID -> Label 형태의 룩업 테이블(Map) 캐싱
@@ -679,7 +720,7 @@ const Ltpz034 = ({
             ) : (
               <TableFold variant="default" className="grid grid-rows-[auto_1fr] h-full">
                 <TableFoldHead title="간편고지 입원/수술 정보(최대4건)">
-                  <Button variant={'outlined'} color={'gray'} size={'md'}>
+                  <Button variant={'outlined'} color={'gray'} size={'md'} onClick={handleFillDiseaseRows}>
                     입력/수정
                   </Button>
                 </TableFoldHead>
@@ -689,7 +730,7 @@ const Ltpz034 = ({
                       <AgGridReact<DummyDataType>
                         getRowId={(params) => String(params.data.id)}
                         noRowsOverlayComponent={CustomNoRowsOverlay}
-                        rowData={dummyRows ?? DUMMY_DATA}
+                        rowData={diseaseRows}
                         columnDefs={columnDefs}
                         defaultColDef={{
                           sortable: false,
@@ -699,10 +740,15 @@ const Ltpz034 = ({
                       />
                     </div>
                     <Grow placement="ee">
-                      <Button variant={'outlined'} color={'gray'} size={'md'}>
+                      <Button variant={'outlined'} color={'gray'} size={'md'} onClick={handleResetDiseaseRows}>
                         초기화
                       </Button>
-                      <Button variant={'contained'} size={'md'}>
+                      <Button
+                        variant={'contained'}
+                        size={'md'}
+                        disabled={diseaseRows.length === 0}
+                        onClick={handleCheckUnderwriting}
+                      >
                         고지유형 확인
                       </Button>
                     </Grow>

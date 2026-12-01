@@ -233,17 +233,21 @@ const getExpiryRenderer2 = createExpiryCellRenderer<DummyDataType2>;
 
 const Ltpz061 = () => {
   // 2026-05-27 isRowSelected 필드 추가: 선택된 행의 상태를 관리하기 위한 필드로, 체크박스 선택 시 해당 행이 선택되었는지 여부를 나타냄
-  const [rowData1, setRowData1] = useState<DummyDataType1[]>(dummyData1);
-  const [rowData2, setRowData2] = useState<DummyDataType2[]>(dummyData2);
+  const [rowData1] = useState<DummyDataType1[]>(dummyData1);
+  const [rowData2] = useState<DummyDataType2[]>(dummyData2);
 
   const handleSelectionChanged1 = useCallback((event: SelectionChangedEvent<DummyDataType1>) => {
-    const selectedIds = new Set(event.api.getSelectedNodes().map((n) => n.data?.id));
-    setRowData1((prev) => prev.map((row) => ({ ...row, isRowSelected: selectedIds.has(row.id) })));
+    event.api.refreshCells({
+      columns: ['field03', 'field04'],
+      force: true,
+    });
   }, []);
 
   const handleSelectionChanged2 = useCallback((event: SelectionChangedEvent<DummyDataType2>) => {
-    const selectedIds = new Set(event.api.getSelectedNodes().map((n) => n.data?.id));
-    setRowData2((prev) => prev.map((row) => ({ ...row, isRowSelected: selectedIds.has(row.id) })));
+    event.api.refreshCells({
+      columns: ['field03', 'field04'],
+      force: true,
+    });
   }, []);
 
   const { attributeColumnWidth } = useDynamicColumnWidths();
@@ -285,12 +289,12 @@ const Ltpz061 = () => {
         ),
         sortable: false,
         resizable: false,
-        cellClass: (params: CellClassParams<DummyDataType1>) => {
-          const base = 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell';
-          return params.data?.isRowSelected === true ? base : `${base} no-edited`;
+        cellClass: 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell',
+        cellClassRules: {
+          'no-edited': (params: CellClassParams<DummyDataType1>) => params.node.isSelected() !== true,
         },
         editable: (params: EditableCallbackParams<DummyDataType1>) => {
-          return params.data?.isRowSelected === true;
+          return params.node.isSelected() === true;
         },
         cellEditor: 'agRichSelectCellEditor',
         cellEditorParams: {
@@ -304,7 +308,7 @@ const Ltpz061 = () => {
         field: 'field04',
         flex: 1,
         minWidth: attributeColumnWidth(65),
-        editable: (params: EditableCallbackParams<DummyDataType1>) => params.data?.isRowSelected === true,
+        editable: (params: EditableCallbackParams<DummyDataType1>) => params.node.isSelected() === true,
         singleClickEdit: false,
         headerName: '',
         headerClass: 'header-merge-right',
@@ -330,9 +334,9 @@ const Ltpz061 = () => {
           ],
           valueListMaxHeight: 90,
         },
-        cellClass: (params: CellClassParams<DummyDataType1>) => {
-          const base = 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell';
-          return params.data?.isRowSelected === true ? base : `${base} no-edited`;
+        cellClass: 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell',
+        cellClassRules: {
+          'no-edited': (params: CellClassParams<DummyDataType1>) => params.node.isSelected() !== true,
         },
         autoHeight: true,
       },
@@ -392,7 +396,7 @@ const Ltpz061 = () => {
         field: 'field03',
         flex: 1,
         minWidth: attributeColumnWidth(55),
-        editable: (params: EditableCallbackParams<DummyDataType2>) => params.data?.isRowSelected === true,
+        editable: (params: EditableCallbackParams<DummyDataType2>) => params.node.isSelected() === true,
         singleClickEdit: false,
         headerName: '부담보기간',
         headerClass: 'header-merge-left',
@@ -409,9 +413,10 @@ const Ltpz061 = () => {
           values: ['0년', '1년', '2년', '3년', '4년', '5년', '전기간'],
           valueListMaxHeight: 120,
         },
-        cellClass: (params: CellClassParams<DummyDataType2>) => {
-          const base = 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell';
-          return params.data?.isRowSelected === true ? base : `${base} no-edited`;
+        cellClass: 'text-center',
+        cellClassRules: {
+          'editable-cell': (params: CellClassParams<DummyDataType2>) => params.node.isSelected() === true,
+          'no-edited': (params: CellClassParams<DummyDataType2>) => params.node.isSelected() !== true,
         },
         autoHeight: true,
         cellRenderer: getExpiryRenderer2('center'),
@@ -420,7 +425,7 @@ const Ltpz061 = () => {
         field: 'field04',
         flex: 1,
         minWidth: attributeColumnWidth(65),
-        editable: (params: EditableCallbackParams<DummyDataType2>) => params.data?.isRowSelected === true,
+        editable: (params: EditableCallbackParams<DummyDataType2>) => params.node.isSelected() === true,
         singleClickEdit: false,
         headerName: '',
         headerClass: 'header-merge-right',
@@ -446,9 +451,9 @@ const Ltpz061 = () => {
           ],
           valueListMaxHeight: 90,
         },
-        cellClass: (params: CellClassParams<DummyDataType2>) => {
-          const base = 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell';
-          return params.data?.isRowSelected === true ? base : `${base} no-edited`;
+        cellClass: 'text-center flex [&>div>span]:h-auto! !px-0 editable-cell',
+        cellClassRules: {
+          'no-edited': (params: CellClassParams<DummyDataType2>) => params.node.isSelected() !== true,
         },
         autoHeight: true,
       },
