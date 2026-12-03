@@ -953,8 +953,11 @@ export function createInsertCopiedRowHandler<RowType extends Record<string, unkn
  * 중복(복제) 버튼 셀 렌더러 생성기 (공용)
  * @param options.idKey 행 데이터의 고유 id 필드명
  * @param options.onDuplicate 복제 실행 핸들러
- * @param options.isVisible 버튼 노출 여부 (기본: 현재 셀 값 truthy)
- * @param options.ariaLabel 버튼 접근성 라벨
+ * @param options.onDelete 삭제 실행 핸들러 (설정 시 isDeleteVisible 조건을 만족하는 행에 삭제 버튼 노출)
+ * @param options.isVisible 복제 버튼 노출 여부 (기본: 현재 셀 값 truthy)
+ * @param options.isDeleteVisible 삭제 버튼 노출 여부
+ * @param options.ariaLabel 복제 버튼 접근성 라벨
+ * @param options.deleteAriaLabel 삭제 버튼 접근성 라벨
  */
 export function createDuplicateButtonCellRenderer<
   RowType extends Record<string, unknown>,
@@ -962,23 +965,59 @@ export function createDuplicateButtonCellRenderer<
 >(options: {
   idKey: Key;
   onDuplicate: (id: Extract<RowType[Key], string | number>) => void;
+  onDelete?: (id: Extract<RowType[Key], string | number>) => void;
   isVisible?: (params: ICellRendererParams<RowType>) => boolean;
+  isDeleteVisible?: (params: ICellRendererParams<RowType>) => boolean;
   ariaLabel?: string;
+  deleteAriaLabel?: string;
 }) {
-  const { idKey, onDuplicate, isVisible = (params) => Boolean(params.value), ariaLabel = '행 복제' } = options;
+  const {
+    idKey,
+    onDuplicate,
+    onDelete,
+    isVisible = (params) => Boolean(params.value),
+    isDeleteVisible,
+    ariaLabel = '행 복제',
+    deleteAriaLabel = '행 삭제',
+  } = options;
 
   const isStringOrNumber = <T,>(value: T): value is Extract<T, string | number> => {
     return typeof value === 'string' || typeof value === 'number';
   };
 
   const renderer = (params: ICellRendererParams<RowType>) => {
-    if (!isVisible(params)) return <Grow className="w-full h-full flex items-center justify-center"></Grow>;
+    const showDelete = Boolean(onDelete && isDeleteVisible?.(params));
+    const showDuplicate = !showDelete && isVisible(params);
+
+    if (!showDelete && !showDuplicate) {
+      return <Grow className="w-full h-full flex items-center justify-center"></Grow>;
+    }
 
     const row = params.data;
     if (!row) return '';
 
     const rowId = row[idKey];
     if (!isStringOrNumber(rowId)) return '';
+
+    if (showDelete && onDelete) {
+      return (
+        <Grow className="w-full h-full flex items-center justify-center">
+          <Button
+            aria-label={deleteAriaLabel}
+            variant={'outlined'}
+            only={'icon'}
+            className="uiux-delete-btn"
+            size={'sm'}
+            color={'gray-light'}
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDelete(rowId);
+            }}
+          />
+        </Grow>
+      );
+    }
 
     return (
       <Grow className="w-full h-full flex items-center justify-center">
@@ -1008,8 +1047,10 @@ export function createDuplicateButtonCellRenderer<
  * @param options.idKey 고유 id 필드명
  * @param options.getNextId 다음 id 생성 함수
  * @param options.patchCopiedRow 복제 행에 추가로 반영할 값
- * @param options.isVisible 버튼 노출 여부 (기본: 현재 셀 값 truthy)
- * @param options.ariaLabel 버튼 접근성 라벨
+ * @param options.isVisible 복제 버튼 노출 여부 (기본: 현재 셀 값 truthy)
+ * @param options.isDeleteVisible 삭제 버튼 노출 여부 (설정 시 해당 행에 삭제 버튼 렌더링 및 클릭 시 행 삭제)
+ * @param options.ariaLabel 복제 버튼 접근성 라벨
+ * @param options.deleteAriaLabel 삭제 버튼 접근성 라벨
  */
 export function createInsertCopiedRowButtonCellRenderer<
   RowType extends Record<string, unknown>,
@@ -1021,10 +1062,12 @@ export function createInsertCopiedRowButtonCellRenderer<
     getNextId: (rows: RowType[]) => Extract<RowType[Key], string | number>;
     patchCopiedRow?: (sourceRow: RowType, nextId: Extract<RowType[Key], string | number>) => Partial<RowType>;
     isVisible?: (params: ICellRendererParams<RowType>) => boolean;
+    isDeleteVisible?: (params: ICellRendererParams<RowType>) => boolean;
     ariaLabel?: string;
+    deleteAriaLabel?: string;
   }
 ) {
-  const { idKey, getNextId, patchCopiedRow, isVisible, ariaLabel } = options;
+  const { idKey, getNextId, patchCopiedRow, isVisible, isDeleteVisible, ariaLabel, deleteAriaLabel } = options;
 
   const onDuplicate = createInsertCopiedRowHandler<RowType, Extract<RowType[Key], string | number>>(setRowData, {
     idKey,
@@ -1032,11 +1075,18 @@ export function createInsertCopiedRowButtonCellRenderer<
     patchCopiedRow,
   });
 
+  const onDelete = isDeleteVisible
+    ? createDeleteRowHandler<RowType, Extract<RowType[Key], string | number>>(setRowData, { idKey })
+    : undefined;
+
   return createDuplicateButtonCellRenderer<RowType, Key>({
     idKey,
     onDuplicate,
+    onDelete,
     isVisible,
+    isDeleteVisible,
     ariaLabel,
+    deleteAriaLabel,
   });
 }
 
@@ -1305,6 +1355,29 @@ export const formatAmountWithUnit = (won: number, unit: '만원' | '천만원' |
  *    - `isPopup: () => true`를 통해 ag-Grid에게 이 컴포넌트가 셀 내부가 아닌 별도의 팝업(레이어) 형태로 띄워짐을 알려주어,
  *      팝오버 영역 내부 클릭 시 셀 포커스가 튀거나 팝업이 닫히는 현상을 구조적으로 방지합니다.
  */
+type PendingArrowNavTimer = {
+  timeoutId: ReturnType<typeof setTimeout> | null;
+  rafId: number | null;
+  cleanupListeners: (() => void) | null;
+};
+
+const pendingArrowNavTimers = new WeakMap<GridApi, PendingArrowNavTimer>();
+
+const clearPendingArrowNav = (api: GridApi) => {
+  const pending = pendingArrowNavTimers.get(api);
+  if (!pending) return;
+  if (pending.timeoutId !== null) {
+    clearTimeout(pending.timeoutId);
+  }
+  if (pending.rafId !== null) {
+    cancelAnimationFrame(pending.rafId);
+  }
+  if (pending.cleanupListeners !== null) {
+    pending.cleanupListeners();
+  }
+  pendingArrowNavTimers.delete(api);
+};
+
 export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams, ref) => {
   const rawVal = Number(props.value);
   const initialValue = !isNaN(rawVal) ? rawVal : 0;
@@ -1312,6 +1385,7 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
   const [value, setValueState] = useState<number>(initialValue);
   const valueRef = useRef<number>(initialValue);
   const inputRef = useRef<HTMLInputElement>(null);
+  const isNavigatingRef = useRef(false);
   const [open, setOpen] = useState(true);
   // cellEditorSelector의 params는 props에 병합되어 들어오므로 props 우선, 없으면 colDef 참조
   const editorParams = { ...(props.colDef?.cellEditorParams ?? {}), ...props } as {
@@ -1450,6 +1524,14 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
       e.stopPropagation();
       e.nativeEvent?.stopImmediatePropagation?.();
 
+      if (isNavigatingRef.current) return;
+      isNavigatingRef.current = true;
+
+      if (focusTimerRef.current) {
+        clearTimeout(focusTimerRef.current);
+        focusTimerRef.current = null;
+      }
+
       const api = props.api;
       const column = props.column;
       if (!api || !column) {
@@ -1457,44 +1539,48 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
         return;
       }
 
+      clearPendingArrowNav(api);
+
       const colKey = column.getColId();
+      const colDef = props.colDef;
       const currentRowIndex = props.node?.rowIndex ?? props.rowIndex ?? 0;
       const direction = e.key === 'ArrowUp' ? -1 : 1;
       const totalRows = api.getDisplayedRowCount?.() ?? 0;
+
+      const isRowNodeEditable = (targetNode: IRowNode | undefined): boolean => {
+        if (!targetNode) return false;
+        // 그룹 타이틀 행이면서 편집 불가인 경우 건너뜀
+        if (targetNode.data?.isStandard?.group && !targetNode.data?.isStandard?.edit) {
+          return false;
+        }
+        if (typeof colDef?.editable === 'function') {
+          try {
+            return !!colDef.editable({
+              node: targetNode,
+              data: targetNode.data,
+              column: column,
+              colDef: colDef,
+              api: api,
+              context: props.context,
+            } as unknown as EditableCallbackParams);
+          } catch {
+            return true;
+          }
+        }
+        if (colDef?.editable === false) {
+          return false;
+        }
+        return true;
+      };
 
       let targetRowIndex: number | null = null;
       let idx = currentRowIndex + direction;
 
       while (idx >= 0 && idx < totalRows) {
         const targetNode = api.getDisplayedRowAtIndex?.(idx);
-        if (targetNode) {
-          const colDef = props.colDef;
-          let isEditable = true;
-
-          // 그룹 타이틀 행이면서 편집 불가인 경우 건너뜀
-          if (targetNode.data?.isStandard?.group && !targetNode.data?.isStandard?.edit) {
-            isEditable = false;
-          } else if (typeof colDef?.editable === 'function') {
-            try {
-              isEditable = !!colDef.editable({
-                node: targetNode,
-                data: targetNode.data,
-                column: column,
-                colDef: colDef,
-                api: api,
-                context: props.context,
-              } as unknown as EditableCallbackParams);
-            } catch {
-              isEditable = true;
-            }
-          } else if (colDef?.editable === false) {
-            isEditable = false;
-          }
-
-          if (isEditable) {
-            targetRowIndex = idx;
-            break;
-          }
+        if (isRowNodeEditable(targetNode)) {
+          targetRowIndex = idx;
+          break;
         }
         idx += direction;
       }
@@ -1507,14 +1593,14 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
       // 현재 편집 모드 종료
       props.stopEditing?.(false);
 
-      // 대상 행으로 이동, 셀 선택(Range Selection) 동기화 및 편집 모드 오픈
+      // 대상 행으로 이동 후, 방향키를 떼는 시점(keyup)의 최종 포커스 위치에서 편집 레이어 오픈
       if (targetRowIndex !== null) {
         const nextIdx = targetRowIndex;
-        const selectTargetCell = () => {
+        const selectCellAt = (rowIndex: number) => {
           api.clearCellSelection?.();
           api.addCellRange?.({
-            rowStartIndex: nextIdx,
-            rowEndIndex: nextIdx,
+            rowStartIndex: rowIndex,
+            rowEndIndex: rowIndex,
             rowStartPinned: null,
             rowEndPinned: null,
             columnStart: colKey,
@@ -1522,30 +1608,90 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
           });
         };
 
-        setTimeout(() => {
-          try {
-            api.ensureIndexVisible(nextIdx);
-            api.setFocusedCell(nextIdx, colKey);
-            selectTargetCell();
-            api.startEditingCell({
-              rowIndex: nextIdx,
-              colKey: colKey,
-            });
-            selectTargetCell();
-            requestAnimationFrame(() => {
-              try {
-                const focused = api.getFocusedCell?.();
-                if (!focused || (focused.rowIndex === nextIdx && focused.column.getColId() === colKey)) {
-                  selectTargetCell();
-                }
-              } catch {
-                // 셀 선택 동기화 실패 시 무시
-              }
-            });
-          } catch {
-            // 네비게이션 실패 시 무시
+        // 포커스와 스크롤을 동기적으로 이동하고 이전 범위 선택 잔상은 정리
+        try {
+          api.ensureIndexVisible(nextIdx);
+          api.setFocusedCell(nextIdx, colKey);
+          api.clearCellSelection?.();
+        } catch {
+          // 포커스 이동 실패 시 무시
+        }
+
+        const pending: PendingArrowNavTimer = {
+          timeoutId: null,
+          rafId: null,
+          cleanupListeners: null,
+        };
+
+        const handleCancel = () => {
+          clearPendingArrowNav(api);
+        };
+
+        const handleKeyUp = (upEvent: KeyboardEvent) => {
+          if (upEvent.key !== 'ArrowUp' && upEvent.key !== 'ArrowDown') return;
+
+          // 리스너를 먼저 해제한 뒤 최종 포커스 위치에 편집 레이어 오픈 예약
+          if (pending.cleanupListeners) {
+            pending.cleanupListeners();
+            pending.cleanupListeners = null;
           }
-        }, 0);
+
+          pending.timeoutId = setTimeout(() => {
+            pending.timeoutId = null;
+            try {
+              const focused = api.getFocusedCell?.();
+              if (!focused || focused.column.getColId() !== colKey) {
+                clearPendingArrowNav(api);
+                return;
+              }
+
+              const finalRowIndex = focused.rowIndex;
+              const finalNode = api.getDisplayedRowAtIndex?.(finalRowIndex);
+              if (!isRowNodeEditable(finalNode)) {
+                clearPendingArrowNav(api);
+                return;
+              }
+
+              api.ensureIndexVisible(finalRowIndex);
+              selectCellAt(finalRowIndex);
+              api.startEditingCell({
+                rowIndex: finalRowIndex,
+                colKey: colKey,
+              });
+              selectCellAt(finalRowIndex);
+
+              pending.rafId = requestAnimationFrame(() => {
+                pending.rafId = null;
+                pendingArrowNavTimers.delete(api);
+                try {
+                  const currentFocused = api.getFocusedCell?.();
+                  if (
+                    currentFocused &&
+                    currentFocused.rowIndex === finalRowIndex &&
+                    currentFocused.column.getColId() === colKey
+                  ) {
+                    selectCellAt(finalRowIndex);
+                  }
+                } catch {
+                  // 셀 선택 동기화 실패 시 무시
+                }
+              });
+            } catch {
+              clearPendingArrowNav(api);
+            }
+          }, 0);
+        };
+
+        window.addEventListener('keyup', handleKeyUp, true);
+        window.addEventListener('mousedown', handleCancel, true);
+        window.addEventListener('blur', handleCancel);
+        pending.cleanupListeners = () => {
+          window.removeEventListener('keyup', handleKeyUp, true);
+          window.removeEventListener('mousedown', handleCancel, true);
+          window.removeEventListener('blur', handleCancel);
+        };
+
+        pendingArrowNavTimers.set(api, pending);
       }
     },
     [props, minCell, maxCell]

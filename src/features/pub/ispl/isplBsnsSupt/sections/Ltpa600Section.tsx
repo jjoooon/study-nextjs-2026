@@ -159,6 +159,7 @@ type DummyData2Type = {
   field7: string;
   field8: string;
   rowCopy?: boolean;
+  isDuplicate?: boolean;
 };
 const DummyData2: DummyData2Type[] = [
   {
@@ -522,14 +523,20 @@ export default function Ltpa600Section() {
     setLoadedCount2(totalCount2);
   }, [loadedCount2, totalCount2]);
 
-  // 복사
+  // 복사 및 복제 행 삭제
   const duplicateButtonRenderer = useMemo(
     () =>
       createInsertCopiedRowButtonCellRenderer<DummyData2Type, 'id'>(setRowData2, {
         idKey: 'id',
         getNextId: getNextNumericRowId,
-        isVisible: (params) => params.data?.rowCopy === true,
+        patchCopiedRow: () => ({
+          rowCopy: false,
+          isDuplicate: true,
+        }),
+        isVisible: (params) => params.data?.rowCopy === true && params.data?.isDuplicate !== true,
+        isDeleteVisible: (params) => params.data?.isDuplicate === true,
         ariaLabel: '추가',
+        deleteAriaLabel: '삭제',
       }),
     []
   );

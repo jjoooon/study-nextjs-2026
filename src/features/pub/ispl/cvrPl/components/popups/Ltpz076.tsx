@@ -3,7 +3,7 @@
  */
 'use client';
 
-import type { ColDef } from 'ag-grid-enterprise';
+import type { ColDef, RowClassRules } from 'ag-grid-enterprise';
 import { AgGridReact } from 'ag-grid-react';
 import * as React from 'react';
 import { ResetIcon, RightArrowIcon } from '@/shared/components/icons/CommonIcons';
@@ -48,7 +48,9 @@ const DummyData: DummyDataType[] = Array.from({ length: 30 }, (_, index) => ({
 
 type DummyDataType2 = {
   id: number;
+  sourceId?: number;
   isChecked?: boolean;
+  isAdded?: boolean;
   field01: number;
   field02: string | number;
 };
@@ -62,66 +64,6 @@ const DummyData2: DummyDataType2[] = [
   },
   {
     id: 2,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 3,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 4,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 5,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 6,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 7,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 8,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 7,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 8,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 7,
-    isChecked: true,
-    field01: 3253180,
-    field02: '(주)씨엔아이보험대리',
-  },
-  {
-    id: 8,
     isChecked: true,
     field01: 3253180,
     field02: '(주)씨엔아이보험대리',
@@ -174,7 +116,23 @@ const Ltpz076 = () => {
     [attributeColumnWidth]
   );
 
-  const [rowData2] = React.useState<DummyDataType2[]>(DummyData2);
+  const [rowData2, setRowData2] = React.useState<DummyDataType2[]>(DummyData2);
+
+  const targetRowClassRules = React.useMemo<RowClassRules<DummyDataType2>>(
+    () => ({
+      'is-added': (params) => Boolean(params.data?.isAdded),
+    }),
+    []
+  );
+
+  const targetDefaultColDef = React.useMemo<ColDef<DummyDataType2>>(
+    () => ({
+      cellClassRules: {
+        'is-added': (params) => Boolean(params.data?.isAdded),
+      },
+    }),
+    []
+  );
 
   // 2026-07-31 - 페이지네이션 추가
   const gridRef = React.useRef<AgGridReact<DummyDataType>>(null);
@@ -216,6 +174,36 @@ const Ltpz076 = () => {
     setRowData(DummyData);
     setLoadedCount(totalCount);
   }, [loadedCount, totalCount]);
+
+  const handleAddTarget = React.useCallback(() => {
+    const selectedRows = gridRef.current?.api.getSelectedRows() ?? [];
+    if (selectedRows.length === 0) return;
+
+    setRowData2((prev) => {
+      const existingKeys = new Set(prev.map((row) => `${row.field01}_${row.field02}`));
+      let nextId = prev.reduce((maxId, row) => Math.max(maxId, row.id), 0);
+
+      const newRows: DummyDataType2[] = [];
+      for (const row of selectedRows) {
+        const key = `${row.field01}_${row.field02}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+        nextId += 1;
+        newRows.push({
+          id: nextId,
+          sourceId: row.id,
+          isChecked: false,
+          isAdded: true,
+          field01: row.field01,
+          field02: row.field02,
+        });
+      }
+
+      return newRows.length > 0 ? [...prev, ...newRows] : prev;
+    });
+
+    gridRef.current?.api.deselectAll();
+  }, []);
 
   return (
     <Dialog open>
@@ -333,7 +321,14 @@ const Ltpz076 = () => {
                       />
                     </Gcol>
                     <Grow className="w-full h-full flex justify-center items-center ">
-                      <Button variant={'none'} size={'lg'} color={'primary'} className="p-0">
+                      <Button
+                        variant={'none'}
+                        size={'lg'}
+                        color={'primary'}
+                        className="p-0"
+                        onClick={handleAddTarget}
+                        aria-label="적용대상 추가"
+                      >
                         <RightArrowIcon color="#FF5C2E" />
                       </Button>
                     </Grow>
@@ -354,6 +349,8 @@ const Ltpz076 = () => {
                     getRowId={(params) => String(params.data.id)}
                     rowData={rowData2}
                     columnDefs={columnDefs2}
+                    defaultColDef={targetDefaultColDef}
+                    rowClassRules={targetRowClassRules}
                     enableCellSpan={true}
                     singleClickEdit={true}
                     rowSelection={{

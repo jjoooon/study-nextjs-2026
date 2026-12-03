@@ -810,6 +810,19 @@
   pointer-events: none;
 }
 
+/* AG Grid 복제 행 삭제(-) 버튼 CSS 아이콘 최적화 */
+.uiux-delete-btn::before {
+  content: '';
+  display: block;
+  width: 1.4rem;
+  height: 1.4rem;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none'%3E%3Cpath d='M12.25 6.3584C12.6043 6.3584 12.8914 6.64545 12.8914 6.99984C12.8914 7.35422 12.6043 7.64128 12.25 7.64128H1.74996C1.39558 7.64128 1.10852 7.35422 1.10852 6.99984C1.10852 6.64545 1.39558 6.3584 1.74996 6.3584H12.25Z' fill='%23545454'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
 .is-duplicate .uiux-duplicate-btn {
   display: none;
 }
@@ -2320,4 +2333,11 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
 
 .ag-theme-alpine .ag-header-cell.header-merge-right {
   border-left: none !important;
+}
+
+/* Ltpz076 적용대상 신규 추가 행/셀 강조 색상 */
+.ag-theme-alpine .ag-row.is-added,
+.ag-theme-alpine .ag-row.is-added .ag-cell,
+.ag-theme-alpine .ag-cell.is-added {
+  background-color: var(--color-primary-10) !important;
 }
