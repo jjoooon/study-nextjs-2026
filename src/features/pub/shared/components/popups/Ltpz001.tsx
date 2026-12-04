@@ -360,6 +360,10 @@ const Ltpz001 = () => {
                             field: 'field1',
                             flex: 11,
                             cellClass: 'text-left',
+                            valueFormatter: (params) => {
+                              const value = String(params.value ?? '');
+                              return params.node && params.node.level > 0 ? `└ ${value}` : value;
+                            },
                             tooltipValueGetter: createTooltipValueGetter<DummyDataType>({ field: 'field1' }),
                           }}
                           // selection 설정
