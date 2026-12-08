@@ -13,6 +13,7 @@ import { Divider, Gcol, Grid, Grow, Typo } from '@atoms';
 import { BulletList, BulletListItem } from '@common/BulletList';
 import { ConfirmDialog } from '@common/ConfirmDialog';
 import { DialogBottomInfo } from '@common/DialogBottomInfo';
+import { ErrorMsgGroup } from '@common/ErrorMsg';
 import { FormCell, FormRow, FormTable } from '@common/FormTable';
 import { TabPager } from '@common/TabPager';
 import useMounted from '@hooks/useMounted';
@@ -621,29 +622,35 @@ const Ltpz001 = () => {
                         <Typo tag={'h3'} variant={'heading-sm'}>
                           팩스번호
                         </Typo>
-                        <Grid className="grid-cols-[auto_auto_1fr_auto_1fr] w-full">
-                          <NativeSelect
-                            width={'auto'}
-                            value={form.faxArea}
-                            onChange={(e) => setFormField('faxArea', e.target.value)}
-                          >
-                            <NativeSelectOption value="">02</NativeSelectOption>
-                            <NativeSelectOption value="031">031</NativeSelectOption>
-                            <NativeSelectOption value="051">051</NativeSelectOption>
-                          </NativeSelect>
-                          -
-                          <Input
-                            maxLength={4}
-                            value={form.faxMiddle}
-                            onChange={(e) => setFormField('faxMiddle', e.target.value)}
-                          />
-                          -
-                          <Input
-                            maxLength={4}
-                            value={form.faxLast}
-                            onChange={(e) => setFormField('faxLast', e.target.value)}
-                          />
-                        </Grid>
+                        <ErrorMsgGroup>
+                          <Grid className="grid-cols-[auto_auto_1fr_auto_1fr] w-full">
+                            <NativeSelect
+                              width={'auto'}
+                              value={form.faxArea}
+                              onChange={(e) => setFormField('faxArea', e.target.value)}
+                            >
+                              <NativeSelectOption value="">02</NativeSelectOption>
+                              <NativeSelectOption value="031">031</NativeSelectOption>
+                              <NativeSelectOption value="051">051</NativeSelectOption>
+                            </NativeSelect>
+                            -
+                            <Input
+                              maxLength={4}
+                              value={form.faxMiddle}
+                              error={true}
+                              errorMsg="입력하세요"
+                              onChange={(e) => setFormField('faxMiddle', e.target.value)}
+                            />
+                            -
+                            <Input
+                              maxLength={4}
+                              value={form.faxLast}
+                              error={true}
+                              errorMsg="입력하세요"
+                              onChange={(e) => setFormField('faxLast', e.target.value)}
+                            />
+                          </Grid>
+                        </ErrorMsgGroup>
                       </Gcol>
                       <Divider dir="row" className="w-full" />
                       <Gcol placement={'ss'}>

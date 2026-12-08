@@ -3,7 +3,18 @@
  */
 'use client';
 
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import useMounted from '@/shared/hooks/useMounted';
 import { cn } from '@/shared/lib/shadcn/utils';
@@ -140,10 +151,79 @@ function getTargetPlacement(targetElement: HTMLElement, currentPosition: ErrorMs
 
 const logger = log.getLogger('Pub');
 
+type ErrorMsgGroupContextValue = {
+  activeErrorId: string | null;
+  register: (id: string, anchorEl: HTMLElement | null) => void;
+  unregister: (id: string) => void;
+};
+
+const ErrorMsgGroupContext = createContext<ErrorMsgGroupContextValue | null>(null);
+
+export type ErrorMsgGroupProps = {
+  children: React.ReactNode;
+};
+
+/**
+ * 전화번호·휴대폰번호·팩스번호 등 분할 입력 필드 그룹에서
+ * 여러 필드에 에러가 동시에 발생하더라도 **그룹 내 첫 번째 오류에만 에러 툴팁을 표시**하도록 제어하는 래퍼.
+ *
+ * - 각 입력 필드의 빨간 에러 테두리(`error={true}`)는 그대로 유지됩니다.
+ * - 첫 번째 오류가 해결되면 다음 남은 오류 필드로 에러 툴팁이 자동 이동합니다.
+ */
+export function ErrorMsgGroup({ children }: ErrorMsgGroupProps) {
+  const itemsRef = useRef<Map<string, HTMLElement | null>>(new Map());
+  const [activeErrorId, setActiveErrorId] = useState<string | null>(null);
+
+  const recomputeActiveError = useCallback(() => {
+    const entries = Array.from(itemsRef.current.entries());
+    if (entries.length === 0) {
+      setActiveErrorId((prev) => (prev === null ? prev : null));
+      return;
+    }
+
+    entries.sort(([, elA], [, elB]) => {
+      if (elA === elB) return 0;
+      if (!elA || !elA.isConnected) return 1;
+      if (!elB || !elB.isConnected) return -1;
+      const pos = elA.compareDocumentPosition(elB);
+      if (pos & Node.DOCUMENT_POSITION_FOLLOWING) return -1;
+      if (pos & Node.DOCUMENT_POSITION_PRECEDING) return 1;
+      return 0;
+    });
+
+    const nextActiveId = entries[0]?.[0] ?? null;
+    setActiveErrorId((prev) => (prev === nextActiveId ? prev : nextActiveId));
+  }, []);
+
+  const register = useCallback(
+    (id: string, anchorEl: HTMLElement | null) => {
+      itemsRef.current.set(id, anchorEl);
+      recomputeActiveError();
+    },
+    [recomputeActiveError]
+  );
+
+  const unregister = useCallback(
+    (id: string) => {
+      if (itemsRef.current.delete(id)) {
+        recomputeActiveError();
+      }
+    },
+    [recomputeActiveError]
+  );
+
+  const contextValue = useMemo<ErrorMsgGroupContextValue>(
+    () => ({ activeErrorId, register, unregister }),
+    [activeErrorId, register, unregister]
+  );
+
+  return <ErrorMsgGroupContext.Provider value={contextValue}>{children}</ErrorMsgGroupContext.Provider>;
+}
+
 export function ErrorMsg({
   id,
   children,
-  show = true,
+  show: showProp = true,
   position = 'tl',
   autoPosition = true,
   onClose,
@@ -156,11 +236,29 @@ export function ErrorMsg({
   ...props
 }: ErrorMsgProps) {
   const contextDialogContainer = useDialogPortalContainer();
+  const errorMsgGroup = useContext(ErrorMsgGroupContext);
+  const instanceId = useId();
 
   /** 앵커(원래 배치 위치) DOM 참조 */
   const anchorRef = useRef<HTMLSpanElement | null>(null);
   /** 말풍선 DOM 참조 (내부 클릭 판별용) */
   const containerRef = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!errorMsgGroup) return;
+
+    if (showProp) {
+      errorMsgGroup.register(instanceId, anchorRef.current);
+    } else {
+      errorMsgGroup.unregister(instanceId);
+    }
+
+    return () => {
+      errorMsgGroup.unregister(instanceId);
+    };
+  }, [errorMsgGroup, instanceId, showProp]);
+
+  const show = errorMsgGroup ? showProp && errorMsgGroup.activeErrorId === instanceId : showProp;
 
   const [mounted, setMounted] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
