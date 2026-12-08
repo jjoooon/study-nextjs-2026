@@ -3926,6 +3926,198 @@ export function showCellTooltip<T extends CellTooltipRowBase = CellTooltipRowBas
 /** showCellTooltip 별칭 */
 export const cellTooltip = showCellTooltip;
 
+/** `focusGridCellError` 호출 옵션 */
+export interface FocusGridCellErrorOptions<T> {
+  /** 에러 대상 행 인덱스 (화면 표시 기준) */
+  rowIndex: number;
+  /** 에러 대상 컬럼 키 (field / colId) */
+  colKey: keyof T & string;
+  /** 툴팁에 표시할 에러 메시지 */
+  message: string;
+  /** 선택적 행 ID (DOM 탐색 폴백용) */
+  rowId?: string | number;
+  /** 즉시 편집 모드(입력/셀렉트/달력)까지 열지 여부 (기본값: `false`, 클릭 시 열림) */
+  openEditor?: boolean;
+  /** 툴팁 유지 시간(ms). 기본값 `0` (해당 셀 클릭 또는 값 변경 전까지 유지) */
+  duration?: number;
+  /** 툴팁 노출 방향 (기본값: `'top'`) */
+  side?: 'top' | 'bottom' | 'left' | 'right';
+}
+
+/** `validateGridRequired` 필수값 검증 규칙 */
+export interface GridRequiredFieldRule<T> {
+  /** 검증 대상 컬럼 키 (field / colId) */
+  field: keyof T & string;
+  /** 기본 에러 메시지에 표시할 항목명 */
+  label: string;
+  /** 커스텀 에러 메시지 (미지정 시 `${rowIndex + 1}번째 행의 '${label}'을(를) 입력(선택)해 주세요.`) */
+  message?: string | ((rowIndex: number, row: T) => string);
+  /** 커스텀 미입력 판별 함수 (미지정 시 null/undefined/빈문자열/'선택'을 미입력으로 간주) */
+  isEmpty?: (value: T[keyof T], row: T) => boolean;
+}
+
+/** `validateGridRequired` 세부 옵션 */
+export interface ValidateGridRequiredOptions {
+  /** 즉시 편집 모드까지 열지 여부 (기본값: `false`) */
+  openEditor?: boolean;
+  /** 툴팁 유지 시간(ms). 기본값 `0` (클릭/값 변경 전까지 유지) */
+  duration?: number;
+  /** 툴팁 노출 방향 (기본값: `'top'`) */
+  side?: 'top' | 'bottom' | 'left' | 'right';
+}
+
+let activeCellErrorRaf: number | null = null;
+let cleanupActiveCellError: (() => void) | null = null;
+
+/**
+ * 현재 표시 중인 AG Grid 셀 에러 강조(테두리/배경)와 에러 툴팁을 즉시 정리합니다.
+ */
+export function clearGridCellError(): void {
+  if (activeCellErrorRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
+    cancelAnimationFrame(activeCellErrorRaf);
+    activeCellErrorRaf = null;
+  }
+  cleanupActiveCellError?.();
+  cleanupActiveCellError = null;
+  hideCellTooltip();
+}
+
+/**
+ * [공통 유틸] AG Grid의 특정 셀(입력/셀렉트/달력 등 모든 에디터)로 스크롤·포커스를 이동하고
+ * 빨간 에러 강조와 에러 툴팁을 띄웁니다.
+ *
+ * - 별도의 `error` state, `wrapperRef`, `cellClassRules`, `onCellClicked` 없이 단 1줄로 사용할 수 있습니다.
+ * - 기본값(`duration: 0`)으로 해당 셀을 클릭하거나 값을 변경하기 전까지 에러 툴팁과 강조가 유지되며,
+ *   클릭/값 변경 시 자동으로 정리됩니다.
+ */
+export function focusGridCellError<T>(
+  gridApi: GridApi<T> | null | undefined,
+  options: FocusGridCellErrorOptions<T>
+): void {
+  if (!gridApi || typeof window === 'undefined' || typeof document === 'undefined') return;
+
+  const { rowIndex, colKey, message, rowId, openEditor = false, duration = 0, side = 'top' } = options;
+
+  clearGridCellError();
+  gridApi.stopEditing();
+
+  // 1. 대상 셀이 화면에 보이도록 스크롤
+  gridApi.ensureIndexVisible(rowIndex, 'middle');
+  gridApi.ensureColumnVisible(colKey);
+
+  // 2. 스크롤 완료 후 다음 프레임에서 포커스 이동 + 에러 강조 + 툴팁 표시
+  activeCellErrorRaf = requestAnimationFrame(() => {
+    activeCellErrorRaf = null;
+    if (gridApi.isDestroyed()) return;
+
+    gridApi.setFocusedCell(rowIndex, colKey);
+
+    const focusedEl = document.activeElement?.closest?.('.ag-cell') as HTMLElement | null;
+    const cellEl =
+      (focusedEl && focusedEl.getAttribute('col-id') === colKey ? focusedEl : null) ??
+      queryGridCellElement(document, colKey, rowId, rowIndex);
+
+    if (openEditor) {
+      gridApi.startEditingCell({ rowIndex, colKey });
+    }
+
+    const prevBoxShadow = cellEl?.style.boxShadow ?? '';
+    const prevBackgroundColor = cellEl?.style.backgroundColor ?? '';
+
+    if (cellEl) {
+      cellEl.classList.add('ag-cell-error-border');
+      cellEl.style.boxShadow = 'inset 0 0 0 1px var(--color-danger-50)';
+      cellEl.style.backgroundColor = 'var(--color-input-surface-error, #fff5f5)';
+    }
+
+    showCellTooltip(message, {
+      target: cellEl ?? 'self',
+      rowId,
+      colId: colKey,
+      variant: 'danger',
+      side,
+      duration,
+    });
+
+    // 3. 해당 셀 클릭 또는 값 변경 시 자동으로 툴팁·강조 해제
+    const handleClear = () => clearGridCellError();
+    cellEl?.addEventListener('pointerdown', handleClear, { capture: true, once: true });
+    gridApi.addEventListener('cellValueChanged', handleClear);
+
+    cleanupActiveCellError = () => {
+      if (cellEl) {
+        cellEl.classList.remove('ag-cell-error-border');
+        cellEl.style.boxShadow = prevBoxShadow;
+        cellEl.style.backgroundColor = prevBackgroundColor;
+        cellEl.removeEventListener('pointerdown', handleClear, { capture: true });
+      }
+      if (!gridApi.isDestroyed()) {
+        gridApi.removeEventListener('cellValueChanged', handleClear);
+      }
+    };
+  });
+}
+
+function defaultIsGridCellEmpty(value: unknown): boolean {
+  if (value === null || value === undefined) return true;
+  const text = String(value).trim();
+  return text === '' || text === '선택';
+}
+
+/**
+ * [공통 유틸] AG Grid의 필수 입력/선택 컬럼들을 순서대로 검증하고,
+ * 첫 번째 미입력 셀에 자동으로 포커스 + 에러 툴팁을 표시합니다.
+ *
+ * @returns 모든 필수값이 유효하면 `true`, 미입력 셀이 있으면 `false`
+ */
+export function validateGridRequired<T>(
+  gridApi: GridApi<T> | null | undefined,
+  rules: GridRequiredFieldRule<T>[],
+  options: ValidateGridRequiredOptions = {}
+): boolean {
+  if (!gridApi) return true;
+
+  gridApi.stopEditing();
+
+  const found: Array<{ rowIndex: number; rowId?: string | number; colKey: keyof T & string; message: string }> = [];
+
+  gridApi.forEachNodeAfterFilterAndSort((node, rowIndex) => {
+    if (found.length > 0 || !node.data) return;
+
+    for (const rule of rules) {
+      const value = node.data[rule.field];
+      const isEmpty = rule.isEmpty ? rule.isEmpty(value, node.data) : defaultIsGridCellEmpty(value);
+
+      if (isEmpty) {
+        const message =
+          typeof rule.message === 'function'
+            ? rule.message(rowIndex, node.data)
+            : (rule.message ?? `${rowIndex + 1}번째 행의 '${rule.label}'을(를) 입력(선택)해 주세요.`);
+
+        found.push({
+          rowIndex,
+          rowId: node.id,
+          colKey: rule.field,
+          message,
+        });
+        return;
+      }
+    }
+  });
+
+  const firstError = found[0];
+  if (firstError) {
+    focusGridCellError(gridApi, {
+      ...firstError,
+      ...options,
+    });
+    return false;
+  }
+
+  clearGridCellError();
+  return true;
+}
+
 /**
  * 가입금액 셀렉트 옵션 목록 조회 공용 함수
  * - row 데이터의 insuredAmountOptions, options 등을 조회하고, 없을 경우 defaultOptions(기본값 [1000]) 반환
