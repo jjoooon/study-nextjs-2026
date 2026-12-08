@@ -330,7 +330,8 @@ const Ltpz013 = () => {
                         className="border border-[var(--color-primary-15)] gap-1 min-h-[14.3rem] justify-center"
                       >
                         {InfoData.옵션.map((option, index) => {
-                          const optionKey = `옵션${index + 1}` as keyof typeof option;
+                          const optionKey = `옵션${index + 1}`;
+                          const optionValue = (option as Record<string, string | string[] | undefined>)[optionKey];
                           return (
                             <Grow key={index} placement="ss" className="text-[1.3rem]">
                               {index === 0 && (
@@ -361,7 +362,7 @@ const Ltpz013 = () => {
                                   size={16}
                                 />
                               )}
-                              {option[optionKey as keyof typeof option]}
+                              {Array.isArray(optionValue) ? optionValue.join(' • ') : optionValue}
                             </Grow>
                           );
                         })}

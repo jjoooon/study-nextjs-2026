@@ -3,6 +3,7 @@
  */
 'use client';
 
+import { useRef } from 'react';
 import * as React from 'react';
 import { Grow, Typo } from '@atoms';
 import { DialogBottomInfo } from '@common/DialogBottomInfo';
@@ -21,7 +22,7 @@ import {
 import { Input } from '@uiux/Input';
 
 import Ltpz01601 from './Ltpz01601';
-import Ltpz01602 from './Ltpz01602';
+import Ltpz01602, { type Ltpz01602Handle } from './Ltpz01602';
 import Ltpz01603 from './Ltpz01603';
 import Ltpz01604 from './Ltpz01604';
 import Ltpz01605 from './Ltpz01605';
@@ -35,6 +36,13 @@ import Ltpz01611 from './Ltpz01611';
 import '@/shared/lib/agGridPub';
 
 const Ltpz016 = () => {
+  const ltpz01602Ref = useRef<Ltpz01602Handle>(null);
+
+  const handleConfirm = () => {
+    const isValid = ltpz01602Ref.current?.validate() ?? true;
+    if (!isValid) return;
+  };
+
   return (
     <Dialog open>
       <DialogContent showCloseButton resizable={false} size="xl">
@@ -70,7 +78,7 @@ const Ltpz016 = () => {
           <Ltpz01601 />
 
           {/* ltpz01602 */}
-          <Ltpz01602 />
+          <Ltpz01602 ref={ltpz01602Ref} />
 
           {/* ltpz01603 */}
           <Ltpz01603 />
@@ -103,7 +111,7 @@ const Ltpz016 = () => {
         <DialogFooter>
           <DialogFooterArea>
             <Grow>
-              <Button variant={'contained'} size={'xl'}>
+              <Button variant={'contained'} size={'xl'} onClick={handleConfirm}>
                 확인
               </Button>
               <DialogClose asChild>

@@ -29,6 +29,7 @@ import {
 } from '@uiux/Dialog';
 import { Input } from '@uiux/Input';
 import { NativeSelect, NativeSelectOption } from '@uiux/NativeSelect';
+import { toast } from '@uiux/Sonner';
 
 // dummy data
 type DummyDataType = {
@@ -527,7 +528,13 @@ const Ltpz206 = () => {
               </BulletList>
             </Gcol>
             <Grow className="w-full py-1">
-              <Button color="primary" onClick={() => {}} only="icon" size="lg" variant="outlined">
+              <Button
+                color="primary"
+                onClick={() => toast.info('저장이 완료되었습니다.')}
+                only="icon"
+                size="lg"
+                variant="outlined"
+              >
                 <ArrowDoubleIcon />
               </Button>
             </Grow>

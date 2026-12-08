@@ -206,7 +206,7 @@
 
 .v109 .ag-checkbox-input-wrapper,
 .v109 .ag-radio-button-input-wrapper {
-  background-color: var(--ag-checkbox-unchecked-background-color, #ffffff);
+  background-color: #ffffff;
   border: solid 1px #babbbc;
   flex: none;
   height: 1.6rem;
