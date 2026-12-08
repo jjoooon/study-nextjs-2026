@@ -1298,8 +1298,18 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M12.134 5.33325C12.5929 5.33325 12.8361 5.90224 12.5313 6.26236L8.39784 11.1458C8.18629 11.3957 7.81413 11.3957 7.60257 11.1458L3.46846 6.26236C3.16396 5.90222 3.40765 5.33325 3.86642 5.33325H12.134Z' fill='%23545454'/%3E%3C/svg%3E");
 }
 
-.ag-cell.required.ag-cell-error-border {
-  background-color: var(--color-input-surface-error) !important;
+.ag-theme-alpine .ag-row-focus .ag-cell.ag-cell-error-border.ag-cell-focus {
+  background-color: var(--color-danger-10) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+.ag-theme-alpine .ag-cell.ag-cell-error-border button,
+.ag-theme-alpine .ag-cell.ag-cell-error-border .ag-picker-field-wrapper,
+.ag-theme-alpine .ag-cell.ag-cell-error-border select,
+.ag-theme-alpine .ag-cell.ag-cell-error-border input:focus,
+.ag-theme-alpine .ag-cell.ag-cell-error-border input {
+  border:1px solid var(--color-danger-50) !important;
 }
 
 .ag-cell.required {

@@ -19,9 +19,12 @@ import type {
   IHeaderGroupParams,
   GridApi,
   GridReadyEvent,
+  GetRowIdParams,
   CellValueChangedEvent,
   IRowNode,
   PostProcessPopupParams,
+  RowSelectionOptions,
+  SelectionColumnDef,
 } from 'ag-grid-enterprise';
 import type { AgGridReact, CustomLoadingOverlayProps, CustomCellEditorProps, CustomHeaderProps } from 'ag-grid-react';
 import * as React from 'react';
@@ -3936,9 +3939,9 @@ export interface FocusGridCellErrorOptions<T> {
   message: string;
   /** 선택적 행 ID (DOM 탐색 폴백용) */
   rowId?: string | number;
-  /** 즉시 편집 모드(입력/셀렉트/달력)까지 열지 여부 (기본값: `false`, 클릭 시 열림) */
+  /** 즉시 편집 모드(입력창/셀렉트 드롭다운/달력 팝업)까지 열지 여부 (기본값: `true`) */
   openEditor?: boolean;
-  /** 툴팁 유지 시간(ms). 기본값 `0` (해당 셀 클릭 또는 값 변경 전까지 유지) */
+  /** 툴팁 유지 시간(ms). 기본값 `0` (입력 시작 또는 값 선택 전까지 유지) */
   duration?: number;
   /** 툴팁 노출 방향 (기본값: `'top'`) */
   side?: 'top' | 'bottom' | 'left' | 'right';
@@ -3958,37 +3961,77 @@ export interface GridRequiredFieldRule<T> {
 
 /** `validateGridRequired` 세부 옵션 */
 export interface ValidateGridRequiredOptions {
-  /** 즉시 편집 모드까지 열지 여부 (기본값: `false`) */
+  /** 즉시 편집 모드(입력창/셀렉트/달력)까지 열지 여부 (기본값: `true`) */
   openEditor?: boolean;
-  /** 툴팁 유지 시간(ms). 기본값 `0` (클릭/값 변경 전까지 유지) */
+  /** 툴팁 유지 시간(ms). 기본값 `0` (입력 시작 또는 값 선택 전까지 유지) */
   duration?: number;
   /** 툴팁 노출 방향 (기본값: `'top'`) */
   side?: 'top' | 'bottom' | 'left' | 'right';
 }
 
 let activeCellErrorRaf: number | null = null;
+let activeCellErrorTooltipRaf: number | null = null;
+let activeCellErrorEditorRaf: number | null = null;
+let activeCellErrorEditorObserver: MutationObserver | null = null;
+let activeCellErrorEditorTimeout: ReturnType<typeof setTimeout> | null = null;
+let activeCellErrorAnchorEl: HTMLDivElement | null = null;
 let cleanupActiveCellError: (() => void) | null = null;
+
+function disconnectCellErrorEditorWatcher(): void {
+  if (activeCellErrorEditorObserver) {
+    activeCellErrorEditorObserver.disconnect();
+    activeCellErrorEditorObserver = null;
+  }
+  if (activeCellErrorEditorTimeout !== null) {
+    clearTimeout(activeCellErrorEditorTimeout);
+    activeCellErrorEditorTimeout = null;
+  }
+  if (activeCellErrorEditorRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
+    cancelAnimationFrame(activeCellErrorEditorRaf);
+    activeCellErrorEditorRaf = null;
+  }
+}
+
+const ERROR_TOOLTIP_CLASS = 'ag-cell-error-tooltip';
 
 /**
  * 현재 표시 중인 AG Grid 셀 에러 강조(테두리/배경)와 에러 툴팁을 즉시 정리합니다.
  */
 export function clearGridCellError(): void {
+  if (typeof document !== 'undefined') {
+    // React render(null) 비동기 언마운트 중 1프레임 잔상/점프 방지
+    document.querySelectorAll<HTMLElement>(`.${ERROR_TOOLTIP_CLASS}`).forEach((el) => {
+      const wrapper = (el.closest('[data-radix-popper-content-wrapper]') as HTMLElement | null) ?? el;
+      wrapper.style.visibility = 'hidden';
+      wrapper.style.opacity = '0';
+      wrapper.style.display = 'none';
+    });
+  }
   if (activeCellErrorRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
     cancelAnimationFrame(activeCellErrorRaf);
     activeCellErrorRaf = null;
   }
+  if (activeCellErrorTooltipRaf !== null && typeof cancelAnimationFrame !== 'undefined') {
+    cancelAnimationFrame(activeCellErrorTooltipRaf);
+    activeCellErrorTooltipRaf = null;
+  }
+  disconnectCellErrorEditorWatcher();
   cleanupActiveCellError?.();
   cleanupActiveCellError = null;
   hideCellTooltip();
+  if (activeCellErrorAnchorEl) {
+    activeCellErrorAnchorEl.remove();
+    activeCellErrorAnchorEl = null;
+  }
 }
 
 /**
  * [공통 유틸] AG Grid의 특정 셀(입력/셀렉트/달력 등 모든 에디터)로 스크롤·포커스를 이동하고
- * 빨간 에러 강조와 에러 툴팁을 띄웁니다.
+ * 에디터(input 포커스, select 드롭다운, 달력 팝업)를 즉시 연 상태에서 에러 강조와 툴팁을 띄웁니다.
  *
  * - 별도의 `error` state, `wrapperRef`, `cellClassRules`, `onCellClicked` 없이 단 1줄로 사용할 수 있습니다.
- * - 기본값(`duration: 0`)으로 해당 셀을 클릭하거나 값을 변경하기 전까지 에러 툴팁과 강조가 유지되며,
- *   클릭/값 변경 시 자동으로 정리됩니다.
+ * - 기본값(`duration: 0`)으로 입력이 시작(`input`)되거나 값이 선택/변경(`change`/`cellValueChanged`)되기 전까지
+ *   에러 툴팁과 강조가 유지되며, 입력/선택 시 자동으로 정리됩니다.
  */
 export function focusGridCellError<T>(
   gridApi: GridApi<T> | null | undefined,
@@ -3996,7 +4039,7 @@ export function focusGridCellError<T>(
 ): void {
   if (!gridApi || typeof window === 'undefined' || typeof document === 'undefined') return;
 
-  const { rowIndex, colKey, message, rowId, openEditor = false, duration = 0, side = 'top' } = options;
+  const { rowIndex, colKey, message, rowId, openEditor = true, duration = 0, side = 'top' } = options;
 
   clearGridCellError();
   gridApi.stopEditing();
@@ -4005,56 +4048,162 @@ export function focusGridCellError<T>(
   gridApi.ensureIndexVisible(rowIndex, 'middle');
   gridApi.ensureColumnVisible(colKey);
 
-  // 2. 스크롤 완료 후 다음 프레임에서 포커스 이동 + 에러 강조 + 툴팁 표시
+  // 2. 스크롤 완료 후 다음 프레임에서 포커스 + 에디터 오픈
   activeCellErrorRaf = requestAnimationFrame(() => {
     activeCellErrorRaf = null;
     if (gridApi.isDestroyed()) return;
 
     gridApi.setFocusedCell(rowIndex, colKey);
 
-    const focusedEl = document.activeElement?.closest?.('.ag-cell') as HTMLElement | null;
-    const cellEl =
-      (focusedEl && focusedEl.getAttribute('col-id') === colKey ? focusedEl : null) ??
-      queryGridCellElement(document, colKey, rowId, rowIndex);
+    const resolveCurrentCell = (): HTMLElement | null => {
+      const focusedEl = document.activeElement?.closest?.('.ag-cell') as HTMLElement | null;
+      if (focusedEl && focusedEl.isConnected && focusedEl.getAttribute('col-id') === colKey) {
+        return focusedEl;
+      }
+      return queryGridCellElement(document, colKey, rowId, rowIndex);
+    };
+
+    const initialCellEl = resolveCurrentCell();
 
     if (openEditor) {
       gridApi.startEditingCell({ rowIndex, colKey });
+
+      const tryFocusMountedEditor = (targetCell: HTMLElement | null): boolean => {
+        if (!targetCell || !targetCell.isConnected || gridApi.isDestroyed()) return false;
+
+        const inputEl = targetCell.querySelector<HTMLInputElement>('input:not([disabled]):not([readonly])');
+        const calendarTriggerBtn = targetCell.querySelector<HTMLButtonElement>(
+          'button[aria-label="Select date"]:not([disabled])'
+        );
+
+        if (!inputEl && !calendarTriggerBtn) return false;
+
+        disconnectCellErrorEditorWatcher();
+
+        if (calendarTriggerBtn && calendarTriggerBtn.getAttribute('aria-expanded') !== 'true') {
+          calendarTriggerBtn.click();
+        }
+
+        if (inputEl) {
+          inputEl.focus();
+          // 달력 팝업 클릭 직후 포커스가 버튼으로 이동하는 경우를 방지해 다음 프레임에 한 번 더 포커스 보장
+          activeCellErrorEditorRaf = requestAnimationFrame(() => {
+            activeCellErrorEditorRaf = null;
+            if (!gridApi.isDestroyed() && inputEl.isConnected) {
+              inputEl.focus();
+            }
+          });
+        }
+
+        return true;
+      };
+
+      // 동기 마운트되는 기본 에디터는 즉시 처리, 비동기 마운트되는 React 커스텀 에디터는 MutationObserver로 감지
+      const editingCellEl = (initialCellEl?.isConnected ? initialCellEl : null) ?? resolveCurrentCell();
+      if (editingCellEl && !tryFocusMountedEditor(editingCellEl) && typeof MutationObserver !== 'undefined') {
+        activeCellErrorEditorObserver = new MutationObserver(() => {
+          tryFocusMountedEditor(editingCellEl);
+        });
+        activeCellErrorEditorObserver.observe(editingCellEl, { childList: true, subtree: true });
+
+        // 셀 내부에 input이 없는 에디터(예: agRichSelectCellEditor) 등에서 감시가 남지 않도록 안전 타임아웃
+        activeCellErrorEditorTimeout = setTimeout(() => {
+          disconnectCellErrorEditorWatcher();
+        }, 2000);
+      }
     }
 
-    const prevBoxShadow = cellEl?.style.boxShadow ?? '';
-    const prevBackgroundColor = cellEl?.style.backgroundColor ?? '';
+    // 3. startEditingCell에 의한 셀 내부 DOM 교체 및 레이아웃 계산이 끝난 다음 프레임에
+    //    에러 강조와 툴팁을 부착하여 최초 1회 시에도 좌상단(0, 0)으로 튀지 않도록 보장
+    activeCellErrorTooltipRaf = requestAnimationFrame(() => {
+      activeCellErrorTooltipRaf = null;
+      if (gridApi.isDestroyed()) return;
 
-    if (cellEl) {
-      cellEl.classList.add('ag-cell-error-border');
-      cellEl.style.boxShadow = 'inset 0 0 0 1px var(--color-danger-50)';
-      cellEl.style.backgroundColor = 'var(--color-input-surface-error, #fff5f5)';
-    }
+      const cellEl = (initialCellEl?.isConnected ? initialCellEl : null) ?? resolveCurrentCell();
+      const prevBoxShadow = cellEl?.style.boxShadow ?? '';
+      const prevBackgroundColor = cellEl?.style.backgroundColor ?? '';
 
-    showCellTooltip(message, {
-      target: cellEl ?? 'self',
-      rowId,
-      colId: colKey,
-      variant: 'danger',
-      side,
-      duration,
-    });
-
-    // 3. 해당 셀 클릭 또는 값 변경 시 자동으로 툴팁·강조 해제
-    const handleClear = () => clearGridCellError();
-    cellEl?.addEventListener('pointerdown', handleClear, { capture: true, once: true });
-    gridApi.addEventListener('cellValueChanged', handleClear);
-
-    cleanupActiveCellError = () => {
       if (cellEl) {
-        cellEl.classList.remove('ag-cell-error-border');
-        cellEl.style.boxShadow = prevBoxShadow;
-        cellEl.style.backgroundColor = prevBackgroundColor;
-        cellEl.removeEventListener('pointerdown', handleClear, { capture: true });
+        cellEl.classList.add('ag-cell-error-border');
+        // cellEl.style.boxShadow = 'inset 0 0 0 1px var(--color-danger-50)';
+        // cellEl.style.backgroundColor = 'var(--color-input-surface-error, #fff5f5)';
       }
-      if (!gridApi.isDestroyed()) {
-        gridApi.removeEventListener('cellValueChanged', handleClear);
+
+      // AG Grid의 셀 내부 DOM 교체(편집 시작/종료)에 영향받지 않도록
+      // document.body에 셀 좌표(getBoundingClientRect)와 동일한 독립 고정 앵커를 생성해 툴팁 부착
+      let tooltipTarget: HTMLElement | 'self' = cellEl ?? 'self';
+      if (cellEl) {
+        const rect = cellEl.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const anchorEl = document.createElement('div');
+          anchorEl.setAttribute('data-ag-cell-error-anchor', 'true');
+          anchorEl.style.position = 'fixed';
+          anchorEl.style.top = `${rect.top}px`;
+          anchorEl.style.left = `${rect.left}px`;
+          anchorEl.style.width = `${rect.width}px`;
+          anchorEl.style.height = `${rect.height}px`;
+          anchorEl.style.pointerEvents = 'none';
+          anchorEl.style.zIndex = '0';
+          document.body.appendChild(anchorEl);
+          activeCellErrorAnchorEl = anchorEl;
+          tooltipTarget = anchorEl;
+        }
       }
-    };
+
+      showCellTooltip(message, {
+        target: tooltipTarget,
+        rowId,
+        colId: colKey,
+        variant: 'danger',
+        side,
+        duration,
+        className: ERROR_TOOLTIP_CLASS,
+      });
+
+      // 4. 입력 시작(input), 값 선택/변경(change, cellValueChanged), 또는 포커스 이탈(외부 클릭/focusout/cellEditingStopped) 시 툴팁·강조 해제
+      const handleClear = () => clearGridCellError();
+      const handleEditingStopped = (event: { rowIndex: number | null; column?: { getColId: () => string } }) => {
+        if (event.rowIndex !== rowIndex || event.column?.getColId() !== colKey) return;
+        clearGridCellError();
+      };
+      const isInsideErrorTarget = (el: EventTarget | null): boolean => {
+        if (!(el instanceof HTMLElement)) return false;
+        if (cellEl?.contains(el)) return true;
+        // 셀렉트 드롭다운(.ag-popup) 및 달력 팝업(.ag-custom-component-popup) 내부는 유지
+        return Boolean(el.closest('.ag-popup, .ag-custom-component-popup, [data-radix-popper-content-wrapper]'));
+      };
+      const handleOutsidePointerDown = (event: PointerEvent) => {
+        if (isInsideErrorTarget(event.target)) return;
+        clearGridCellError();
+      };
+      const handleFocusOut = (event: FocusEvent) => {
+        if (isInsideErrorTarget(event.relatedTarget)) return;
+        clearGridCellError();
+      };
+
+      cellEl?.addEventListener('input', handleClear, { capture: true });
+      cellEl?.addEventListener('change', handleClear, { capture: true });
+      cellEl?.addEventListener('focusout', handleFocusOut, { capture: true });
+      document.addEventListener('pointerdown', handleOutsidePointerDown, { capture: true });
+      gridApi.addEventListener('cellValueChanged', handleClear);
+      gridApi.addEventListener('cellEditingStopped', handleEditingStopped);
+
+      cleanupActiveCellError = () => {
+        document.removeEventListener('pointerdown', handleOutsidePointerDown, { capture: true });
+        if (cellEl) {
+          cellEl.classList.remove('ag-cell-error-border');
+          cellEl.style.boxShadow = prevBoxShadow;
+          cellEl.style.backgroundColor = prevBackgroundColor;
+          cellEl.removeEventListener('input', handleClear, { capture: true });
+          cellEl.removeEventListener('change', handleClear, { capture: true });
+          cellEl.removeEventListener('focusout', handleFocusOut, { capture: true });
+        }
+        if (!gridApi.isDestroyed()) {
+          gridApi.removeEventListener('cellValueChanged', handleClear);
+          gridApi.removeEventListener('cellEditingStopped', handleEditingStopped);
+        }
+      };
+    });
   });
 }
 
@@ -4116,6 +4265,137 @@ export function validateGridRequired<T>(
 
   clearGridCellError();
   return true;
+}
+
+/** `useEditableGrid` 훅 옵션 */
+export interface UseEditableGridOptions<T extends { id: number }> {
+  /** 초기 행 데이터 */
+  initialRows: T[];
+  /** 행추가 시 신규 행을 생성하는 함수 */
+  createRow?: (nextId: number) => T;
+  /** 필수 입력/선택 검증 규칙 목록 */
+  requiredRules?: GridRequiredFieldRule<T>[];
+  /** 에러 툴팁 및 포커스 세부 옵션 */
+  validationOptions?: ValidateGridRequiredOptions;
+}
+
+const DEFAULT_ROW_SELECTION: RowSelectionOptions = {
+  mode: 'multiRow',
+  headerCheckbox: false,
+  checkboxes: true,
+  enableClickSelection: false,
+};
+
+const DEFAULT_SELECTION_COLUMN_DEF: SelectionColumnDef = {
+  headerName: '선택',
+  width: 30,
+  cellClass: 'editable-cell',
+};
+
+/**
+ * [공통 훅] 편집형 AG Grid의 상태·행추가·행삭제·값변경·필수값 검증(에러 툴팁/포커스)과
+ * 공통 `<AgGridReact>` props를 하나로 묶어 제공하는 훅입니다.
+ */
+export function useEditableGrid<T extends { id: number }>(options: UseEditableGridOptions<T>) {
+  const { initialRows, createRow, requiredRules, validationOptions } = options;
+
+  const [rowData, setRowData] = useState<T[]>(initialRows);
+  const gridApiRef = useRef<GridApi<T> | null>(null);
+
+  const createRowRef = useRef(createRow);
+  createRowRef.current = createRow;
+  const requiredRulesRef = useRef(requiredRules);
+  requiredRulesRef.current = requiredRules;
+  const validationOptionsRef = useRef(validationOptions);
+  validationOptionsRef.current = validationOptions;
+
+  useMounted(() => {}, clearGridCellError);
+
+  const addRow = useCallback(() => {
+    const factory = createRowRef.current;
+    if (!factory) return;
+
+    setRowData((prev) => {
+      const nextId = prev.reduce((maxId, row) => Math.max(maxId, row.id), 0) + 1;
+      return [...prev, factory(nextId)];
+    });
+
+    requestAnimationFrame(() => {
+      const gridApi = gridApiRef.current;
+      if (!gridApi || gridApi.isDestroyed()) return;
+
+      const rowIndex = gridApi.getDisplayedRowCount() - 1;
+      if (rowIndex >= 0) {
+        gridApi.ensureIndexVisible(rowIndex, 'bottom');
+      }
+    });
+  }, []);
+
+  const deleteSelectedRows = useCallback(() => {
+    const gridApi = gridApiRef.current;
+    if (!gridApi) return;
+
+    const selectedIds = new Set(
+      gridApi
+        .getSelectedNodes()
+        .map((node) => node.data?.id)
+        .filter((id): id is number => id !== undefined)
+    );
+    if (selectedIds.size === 0) return;
+
+    clearGridCellError();
+    setRowData((prev) => prev.filter((row) => !selectedIds.has(row.id)));
+  }, []);
+
+  const validate = useCallback((): boolean => {
+    const rules = requiredRulesRef.current;
+    if (!rules || rules.length === 0) return true;
+    return validateGridRequired(gridApiRef.current, rules, validationOptionsRef.current);
+  }, []);
+
+  const onGridReady = useCallback((params: GridReadyEvent<T>) => {
+    gridApiRef.current = params.api;
+  }, []);
+
+  const onCellValueChanged = useCallback((params: CellValueChangedEvent<T>) => {
+    const { data, colDef, newValue } = params;
+    if (!colDef.field) return;
+
+    setRowData((prev) =>
+      prev.map((row) => (row.id === data.id ? { ...row, [colDef.field as string]: newValue } : row))
+    );
+  }, []);
+
+  const getRowId = useCallback((params: GetRowIdParams<T>) => String(params.data.id), []);
+
+  const gridProps = useMemo(
+    () => ({
+      rowData,
+      getRowId,
+      onGridReady,
+      onCellValueChanged,
+      enableCellSpan: true,
+      singleClickEdit: true,
+      popupParent: typeof window !== 'undefined' ? document.body : undefined,
+      noRowsOverlayComponent: AgGridEmptyComponent,
+      rowSelection: DEFAULT_ROW_SELECTION,
+      selectionColumnDef: DEFAULT_SELECTION_COLUMN_DEF,
+      tooltipShowMode: 'whenTruncated' as const,
+      tooltipShowDelay: 0,
+    }),
+    [rowData, getRowId, onGridReady, onCellValueChanged]
+  );
+
+  return {
+    rowData,
+    setRowData,
+    gridApiRef,
+    addRow,
+    deleteSelectedRows,
+    validate,
+    clearError: clearGridCellError,
+    gridProps,
+  };
 }
 
 /**
