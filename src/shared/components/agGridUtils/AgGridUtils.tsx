@@ -1396,7 +1396,19 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
     min?: number;
     max?: number;
     valueUnit?: number;
+    /**
+     * 그리드 스크롤 시 팝오버 동작 모드
+     * - `'close'` (기본값): 그리드 바디 스크롤 시 팝오버 및 편집 모드 자동 종료
+     * - `'keep'`: `.ag-theme-alpine` 내부에 팝오버를 렌더링하고 스크롤 시에도 닫지 않고 셀을 따라 유지
+     */
+    scrollMode?: 'close' | 'keep';
   };
+  const scrollMode: 'close' | 'keep' = editorParams.scrollMode ?? 'close';
+  const keepOpenOnScroll = scrollMode === 'keep';
+  const gridThemeContainer = useMemo(
+    () => (keepOpenOnScroll ? ((props.eGridCell?.closest?.('.ag-theme-alpine') as HTMLElement | null) ?? null) : null),
+    [keepOpenOnScroll, props.eGridCell]
+  );
   const stepConfig = isAmountStepUnit(editorParams.step) ? AMOUNT_STEP_CONFIG[editorParams.step] : null;
   const isUnitStep = Boolean(stepConfig);
   const valueUnit = editorParams.valueUnit ?? 10_000; // 셀 값 1 = 1만원 (원 환산 기준)
@@ -1485,9 +1497,11 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
     };
   }, [props.node, props.column, minCell, maxCell]);
 
-  // 그리드 바디 스크롤 발생 시 자동으로 에디터 팝업을 닫음
+  // 그리드 바디 스크롤 발생 시 동작: scrollMode === 'close'(기본)일 때만 자동으로 에디터 팝업을 닫음
   const { api, stopEditing } = props;
   useEffect(() => {
+    if (keepOpenOnScroll) return;
+
     const handleScroll = () => {
       stopEditing?.(false);
     };
@@ -1495,16 +1509,17 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
     return () => {
       api?.removeEventListener('bodyScroll', handleScroll);
     };
-  }, [api, stopEditing]);
+  }, [api, stopEditing, keepOpenOnScroll]);
 
   useImperativeHandle(
     ref,
     () => ({
       getValue: () => clampAmount(valueRef.current, minCell, maxCell),
       isCancelAfterEnd: () => false,
-      isPopup: () => true, // ag-Grid에 이 컴포넌트가 팝업 형태임을 알려 위치 및 포커스 관리를 위임
+      // keep 모드에서는 셀 내부 인라인 에디터로 동작해 그리드 스크롤 시 PopoverAnchor가 셀과 함께 이동
+      isPopup: () => !keepOpenOnScroll,
     }),
-    [minCell, maxCell]
+    [minCell, maxCell, keepOpenOnScroll]
   );
 
   // 팝오버의 열림/닫힘 상태가 바뀔 때 에디팅 모드를 함께 종료시켜줍니다.
@@ -1742,8 +1757,12 @@ export const AmountWithPopoverCellEditor = forwardRef((props: ICellEditorParams,
         <PopoverContent
           side="right"
           align="center"
-          className="p-3 flex flex-col gap-2 w-[19.4rem]"
+          className="p-3 flex flex-col gap-2 w-[19.4rem] ag-custom-component-popup"
           closeButton={false}
+          portalContainer={keepOpenOnScroll ? gridThemeContainer : undefined}
+          collisionBoundary={keepOpenOnScroll ? gridThemeContainer : undefined}
+          sticky={keepOpenOnScroll ? 'partial' : undefined}
+          hideWhenDetached={keepOpenOnScroll}
           onOpenAutoFocus={(e) => e.preventDefault()} // 팝오버 오픈 시 인풋 포커스 유지
         >
           <Gcol placement="ss">

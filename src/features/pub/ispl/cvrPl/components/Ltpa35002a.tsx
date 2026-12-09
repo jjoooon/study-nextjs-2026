@@ -402,6 +402,7 @@ export function Ltpa35002a({
                 min: amount?.[0],
                 max: amount?.[1],
                 step: amount?.[2],
+                scrollMode: 'keep',
               },
             };
           } else {

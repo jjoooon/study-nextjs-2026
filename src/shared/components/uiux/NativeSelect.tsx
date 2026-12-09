@@ -132,6 +132,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, UINativeSelectProps>(
 
     const handleToggleMask = (e: React.MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
+      if (isMaskLoading) return;
       const nextMasked = !currentMasked;
       if (!isMaskControlled) {
         setInternalMasked(nextMasked);
@@ -377,7 +378,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, UINativeSelectProps>(
             variant="none"
             only="icon"
             size="xs"
-            disabled={disabled || isMaskLoading}
+            disabled={isMaskLoading}
             className={cn(
               'text-[var(--color-gray-60)] hover:text-[var(--color-gray-90)] cursor-pointer shrink-0',
               !currentMasked && 'pointer-events-none'

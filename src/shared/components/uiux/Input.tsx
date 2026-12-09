@@ -237,7 +237,7 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
   }, [isControlledMask, isMaskedProp]);
 
   const resolvedType = type === 'password' ? (currentMasked ? 'password' : 'text') : type;
-  const showMaskToggle = Boolean(masking && !disabled);
+  const showMaskToggle = Boolean(masking);
 
   const handleToggleMask = (e: React.MouseEvent<HTMLButtonElement>) => {
     e.preventDefault();
@@ -725,7 +725,7 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
                 variant="none"
                 only="icon"
                 size="xs"
-                disabled={disabled || isMaskLoading}
+                disabled={isMaskLoading}
                 className={cn(
                   'text-[var(--color-gray-60)] hover:text-[var(--color-gray-90)] cursor-pointer',
                   variant === 'info' && readOnly
@@ -826,7 +826,7 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
               variant="none"
               only="icon"
               size="xs"
-              disabled={disabled || isMaskLoading}
+              disabled={isMaskLoading}
               className={cn(
                 'text-[var(--color-gray-60)] hover:text-[var(--color-gray-90)] cursor-pointer',
                 !currentMasked && 'pointer-events-none',
