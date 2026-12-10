@@ -140,7 +140,9 @@ const Ltpz011 = () => {
       field: 'state',
       flex: 1,
       minWidth: attributeColumnWidth(90),
-      cellClass: 'text-center',
+      colSpan: (params) => (params.data?.isSumRow ? 5 : 1),
+      cellClass: (params) => (params.data?.isSumRow ? 'text-center font-bold' : 'text-center'),
+      cellRenderer: (params: ICellRendererParams<ComparisonRow>) => (params.data?.isSumRow ? '합계' : params.value),
     },
     {
       headerName: '담보코드',
@@ -168,8 +170,7 @@ const Ltpz011 = () => {
       field: 'coverage',
       flex: 10,
       tooltipValueGetter: createTooltipValueGetter<ComparisonRow>({ field: 'coverage' }),
-      cellClass: (params) => (params.data?.isSumRow ? 'text-left font-bold' : 'text-left'), // 합계 행일 경우 폰트를 굵게 표시
-      cellRenderer: (params: ICellRendererParams<ComparisonRow>) => (params.data?.isSumRow ? '합계' : params.value),
+      cellClass: 'text-left',
     },
     {
       headerName: '보험료',
@@ -190,11 +191,11 @@ const Ltpz011 = () => {
     () => [
       {
         id: -1,
-        state: '',
+        state: '합계',
         code: '',
         term1: '',
         term2: '',
-        coverage: '합계',
+        coverage: '',
         premium: rowData2.reduce((sum, row) => sum + row.premium, 0), // 리스트에 있는 모든 보험료(premium)를 하나씩 더해서 총합을 구함
         isSumRow: true, // 이 행이 합계 전용 행임을 알려주는 구분값
       },

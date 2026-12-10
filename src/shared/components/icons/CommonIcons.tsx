@@ -1039,14 +1039,7 @@ export const ProcessActiveIcon: React.FC<IconProps> = ({
       className={className}
     >
       <defs>
-        <linearGradient
-          id={gradientId}
-          x1="7"
-          y1="11.7635"
-          x2="10.382"
-          y2="4.81724"
-          gradientUnits="userSpaceOnUse"
-        >
+        <linearGradient id={gradientId} x1="7" y1="11.7635" x2="10.382" y2="4.81724" gradientUnits="userSpaceOnUse">
           <stop stopColor={color} />
           <stop offset="0.984865" stopColor={color2} />
         </linearGradient>
@@ -1389,7 +1382,12 @@ export const FileItemIcon: React.FC<IconProps> = ({ className = '', size = 16, c
   </svg>
 );
 
-export const InfoToastIcon: React.FC<IconProps> = ({ className = '', size = 20, color = 'currentColor' }) => (
+export const InfoToastIcon: React.FC<IconProps> = ({
+  className = '',
+  size = 20,
+  color = 'currentColor',
+  color2 = 'white',
+}) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     width={toRem(size)}
@@ -1404,11 +1402,11 @@ export const InfoToastIcon: React.FC<IconProps> = ({ className = '', size = 20, 
     />
     <path
       d="M10 8.08351C10.5062 8.08351 10.9162 8.49375 10.9164 8.99985C10.9164 10.9525 10.9164 12.0472 10.9164 13.9998C10.9163 14.506 10.5063 14.9162 10 14.9162C9.49383 14.9162 9.08378 14.506 9.0837 13.9998V8.99985C9.08389 8.49375 9.4939 8.08351 10 8.08351Z"
-      fill="white"
+      fill={color2}
     />
     <path
       d="M10 5.16684C10.5523 5.16684 11.0002 5.61472 11.0002 6.167C11 6.71914 10.5522 7.16717 10 7.16717C9.44788 7.16714 9.00005 6.71913 8.99988 6.167C8.99988 5.61473 9.44777 5.16686 10 5.16684Z"
-      fill="white"
+      fill={color2}
     />
   </svg>
 );
