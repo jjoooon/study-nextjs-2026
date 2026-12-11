@@ -729,12 +729,7 @@
     overflow-x: auto;
     height: 100%;
   }
-  [role='dialog'] [data-layout='main'] {
-    min-width: 0;
-  }
-  [data-layout='main'] {
-    min-width: 88rem !important;
-  }
+
   .a11y-hidden {
     clip: rect(0 0 0 0);
     clip-path: inset(50%);
@@ -869,6 +864,9 @@
   input,
   select {
     letter-spacing: -0.02rem !important;
+  }
+  [role='dialog'] [data-layout='main'] {
+    min-width: 0;
   }
 
   [data-layout='body'] [data-layout='main'] {
@@ -1226,26 +1224,62 @@
     max-height: 100% !important;
     max-width: 100% !important;
     grid-template-rows: 1fr !important;
-    padding-top: 2rem !important;
+    padding-top: 1.2rem !important;
     border-radius: 0 !important;
     border: 0 !important;
   }
   /* hwsfa 환경(isIframe이 false인 일반 모달)일 때 모달 스타일 (테두리 제거, 그림자 제거, 라운드 적용) */
-  .is-hwsfa[data-slot='dialog-content'],
-  body.is-hwsfa [data-slot='dialog-content'] {
+  .is-hwsfa[data-slot='dialog-content'] {
     border: 0 !important;
-    box-shadow: none !important;
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.1) !important;
     border-radius: 0.8rem !important;
     overflow: hidden;
   }
-  .is-iframe [data-slot='dialog-footer'] {
+  .is-hwsfa[data-slot='dialog-content'] [data-slot='dialog-header']{
+    padding: 2rem 2rem 0 2rem !important;
+    border: 0 !important;
+  }
+  .is-hwsfa[data-slot='dialog-content'] [data-slot='dialog-header'] strong {
+    font-size: 1.6rem !important;
+  }
+  .is-hwsfa[data-slot='dialog-content'] [data-slot='dialog-header'] p {
+    font-size: 1.3rem !important;
+    opacity: 0.7;
+  }
+  .is-hwsfa[data-slot='dialog-content'] [data-slot='dialog-controls'] {
+    width: 2.4rem !important;
+    height: 2.4rem !important;
+    right: 2rem !important;
+    top:1.2rem !important;
+  } 
+  .is-hwsfa.ai-chatbot[data-slot='dialog-content'] [data-slot='dialog-header'] {
+    padding: 0 !important;
+  }
+  .is-hwsfa.ai-chatbot[data-slot='dialog-content'] [data-slot='dialog-controls'] {
+   top:1.7rem !important;
+   right: 1.2rem !important;
+   width: auto !important; 
+  }
+  .is-hwsfa.ai-chatbot[data-slot='dialog-content'] [data-slot='dialog-controls'] button {
+    min-width: 2.4rem !important;
+  }
+
+  .is-iframe > [data-slot='dialog-footer'] {
     border-radius: 0 !important;
   }
   .is-iframe > [data-slot='dialog-controls'] [data-slot='dialog-close'],
   .is-iframe > [data-slot='dialog-close'],
-  .is-iframe [data-slot='resize-handle'],
-  .is-iframe [data-slot='dialog-header'] {
+  .is-iframe > [data-slot='resize-handle'],
+  .is-iframe > [data-slot='dialog-header'] {
     display: none !important;
+  }
+  .is-iframe [role="dialog"][data-is-iframe="true"] {
+    left:0 !important;
+    right: 0 !important;
+    top: 0 !important;
+    bottom: 0 !important;
+    transform: translate(0,0) !important;
+    transition: none !important;
   }
 }
 
@@ -1627,22 +1661,22 @@
 .traffic-light-0 {
   width: 2.6rem;
   height: 2.6rem;
-  background: url(../components/icons/trafficLight/light-0.png) no-repeat 50% 50% / cover;
+  background: url(/images/trafficLight/light-0.png) no-repeat 50% 50% / cover;
 }
 .traffic-light-1 {
   width: 2.6rem;
   height: 2.6rem;
-  background: url(../components/icons/trafficLight/light-1.png) no-repeat 50% 50% / cover;
+  background: url(/images/trafficLight/light-1.png) no-repeat 50% 50% / cover;
 }
 .traffic-light-2 {
   width: 2.6rem;
   height: 2.6rem;
-  background: url(../components/icons/trafficLight/light-2.png) no-repeat 50% 50% / cover;
+  background: url(/images/trafficLight/light-2.png) no-repeat 50% 50% / cover;
 }
 .traffic-light-3 {
   width: 2.6rem;
   height: 2.6rem;
-  background: url(../components/icons/trafficLight/light-3.png) no-repeat 50% 50% / cover;
+  background: url(/images/trafficLight/light-3.png) no-repeat 50% 50% / cover;
 }
 .page-title table {
   width: auto !important;
@@ -1716,4 +1750,61 @@ input {
   overflow: hidden;
   text-overflow: clip;
   white-space: nowrap;
+}
+
+.group-div:has(>div~div) {
+  gap:0.8rem;
+  display: flex;
+  flex-direction:column;
+  width: 100%;
+}
+.group-div:has(>div~div) > div {
+  border:0.2rem solid var(--color-warning-20);
+  padding: 0.8rem;
+  border-radius: 0.8rem;
+}
+.ltpz061-h {
+  max-height: 74dvh !important;
+  height: 100%;
+}
+
+/* OS 애니메이션 축소 설정(prefers-reduced-motion)과 무관하게 페이지 전체 애니메이션 유지 */
+@media (prefers-reduced-motion: reduce) {
+  /* 1. Sonner 라이브러리 기본 @media (prefers-reduced-motion) 무효화 */
+  [data-sonner-toaster] [data-sonner-toast],
+  .cp-sonner [data-sonner-toast] {
+    transition:
+      transform 400ms,
+      opacity 400ms,
+      height 400ms,
+      box-shadow 200ms !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast][data-visible='true'],
+  .cp-sonner [data-sonner-toast][data-visible='true'] {
+    animation: sonner-toast-in 220ms ease-out !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast][data-removed='true'],
+  .cp-sonner [data-sonner-toast][data-removed='true'] {
+    animation: sonner-toast-out 180ms ease-in forwards !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast][data-swiping='true'],
+  .cp-sonner [data-sonner-toast][data-swiping='true'] {
+    transition: none !important;
+  }
+  [data-sonner-toaster] [data-sonner-toast] > *,
+  .cp-sonner [data-sonner-toast] > * {
+    transition: opacity 400ms !important;
+  }
+  [data-sonner-toaster] .sonner-loading-bar,
+  .cp-sonner .sonner-loading-bar {
+    animation: sonner-spin 1.2s linear infinite !important;
+  }
+
+  /* 2. Tailwind motion-reduce:* 유틸리티 무효화 */
+  .motion-reduce\:animate-none {
+    animation: revert-layer !important;
+  }
+  .motion-reduce\:transition-none {
+    transition: revert-layer !important;
+  }
 }

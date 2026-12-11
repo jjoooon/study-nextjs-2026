@@ -62,10 +62,10 @@
 
 
   /* 6. 체크박스 & 포인트 컬러 (오렌지 톤) */
-  --ag-accent-color: #ff5c00;
-  --ag-checkbox-checked-color: #ff5c00;
+  --ag-accent-color: var(--color-primary-50);
+  --ag-checkbox-checked-color: var(--color-primary-50);
   --ag-checkbox-background-color: #ffffff;
-  --ag-range-selection-border-color: #ff5c00;
+  --ag-range-selection-border-color: var(--color-primary-50);
 
   /* 7. 에디팅 포커스 */
   --ag-focus-shadow: none;
@@ -111,6 +111,14 @@
 /* ===== 1. 외곽 래퍼 및 전체 프레임 ===== */
 .ag-theme-alpine {
   border-top: 0.2rem solid #000;
+  --ag-hscroll-size: 0rem;
+  --ag-pinned-bottom: 0rem;
+}
+.ag-theme-alpine.is-scroll-h {
+  --ag-hscroll-size: 1.5rem;
+}
+.ag-theme-alpine:has(.ag-has-bottom-pinned-rows) {
+ --ag-pinned-bottom: 3.1rem;
 }
 
 .ag-theme-alpine .ag-root-wrapper {
@@ -167,21 +175,6 @@
 /* 셀과 셀 사이의 세로 경계선 (선택 영역 우측 테두리와 충돌 방지) */
 .ag-theme-alpine .ag-cell {
   border-right: 1px solid var(--color-gray-10) !important;
-  border-top: none;
-  display: grid;
-  align-content: center;
-}
-.ag-theme-alpine .ag-cell .ag-cell-wrapper {
-  width: 100%;
-}
-.ag-theme-alpine .ag-cell.text-center {
-  text-align: center;
-}
-.ag-theme-alpine .ag-cell.text-right {
-  text-align: right;
-}
-.ag-theme-alpine .ag-cell.text-left {
-  text-align: left;
 }
 /* 행과 행 사이의 가로 경계선 */
 .ag-theme-alpine .ag-row {
@@ -360,94 +353,81 @@
 
 /* .animate-spin {display: none !important;} */
 
-/* ===== inner-scroll & data-row 행 수별 높이 제어 (헤더 고정 및 내부 스크롤) ===== */
-/* 가로 스크롤 생성 여부 CSS 변수 (기본 0, is-scroll-h 시 스크롤바 높이 1.5rem) */
-.ag-theme-alpine {
-  --ag-hscroll-size: 0rem;
-}
-.ag-theme-alpine.is-scroll-h {
-  --ag-hscroll-size: 1.5rem;
-}
-
 /* 1. 최상위 그리드 컨테이너의 총 높이를 [헤더(3rem) + 데이터행(N × 3rem) + 가로스크롤(var)]으로 엄격히 고정 */
 
 .ag-theme-alpine.inner-scroll[data-row="1"] .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 2 + 2px + var(--ag-hscroll-size));
-  height: calc(3rem * 2 + 2px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 2 + 2px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="2"] .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 3 + 2px + var(--ag-hscroll-size));
-  height: calc(3rem * 3 + 2px + var(--ag-hscroll-size));
-
+  min-height: calc(3rem * 3 + 2px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="3"] .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 4 + 2px + var(--ag-hscroll-size));
-  height: calc(3rem * 4 + 2px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 4 + 2px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="4"] .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 5 + 2px + var(--ag-hscroll-size));
-  height: calc(3rem * 5 + 2px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 5 + 2px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="5"] .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 6 + 2px + var(--ag-hscroll-size));
-  height: calc(3rem * 6 + 2px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 6 + 2px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 
 .inner-scroll .ag-root-wrapper.ag-layout-normal ,
 .inner-scroll[data-row] .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 6 + 2px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 6 + 2px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 
 .ag-theme-alpine.inner-scroll[data-row="1"]:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 3 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 3 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="2"]:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 4 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 4 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="3"]:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 5 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 5 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="4"]:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 6 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 6 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="5"]:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 7 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 7 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .inner-scroll:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal ,
 .inner-scroll[data-row]:has(.ag-header-cell[aria-rowindex="2"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 7 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 7 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 
 .ag-theme-alpine.inner-scroll[data-row="1"]:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 4 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 4 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="2"]:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 5 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 5 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="3"]:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 6 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 6 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="4"]:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 7 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 7 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .ag-theme-alpine.inner-scroll[data-row="5"]:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 8 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 8 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 .inner-scroll:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal ,
 .inner-scroll[data-row]:has(.ag-header-cell[aria-rowindex="3"]) .ag-root-wrapper.ag-layout-normal {
-  min-height: calc(3rem * 8 + 4px + var(--ag-hscroll-size));
+  min-height: calc(3rem * 8 + 4px + var(--ag-hscroll-size) + var(--ag-pinned-bottom));
 }
 
-
-.ag-theme-alpine.inner-min-scroll.inner-scroll[data-row="2"] .ag-grid-scrolling-rows.ag-layout-normal {
-  min-height: 9rem !important;
+.ag-theme-alpine.inner-min-scroll.inner-scroll[data-row="2"] .ag-root-wrapper.ag-layout-normal {
+  min-height: 9.2rem !important;
   height: 100% !important;
 }
-.ag-theme-alpine.inner-min-scroll.inner-scroll[data-row="5"] .ag-grid-scrolling-rows.ag-layout-normal {
-  min-height: 18rem !important;
+.ag-theme-alpine.inner-min-scroll.inner-scroll[data-row="2"] .ag-root-wrapper.ag-layout-normal {
+  min-height: 12.2rem !important;
   height: 100% !important;
 }
-
+.ag-theme-alpine.inner-min-scroll.inner-scroll[data-row="5"] .ag-root-wrapper.ag-layout-normal {
+  min-height: 18.2rem !important;
+  height: 100% !important;
+}
 
 /* 2. 래퍼가 데이터 개수에 의해 무제한 늘어나 부모 스크롤을 유발하지 않도록 100% 고정 */
 /* .ag-theme-alpine.inner-scroll[data-row] .ag-root-wrapper,
@@ -472,7 +452,6 @@
   border-right:none !important;
 }
 
-
 .ag-grid-pinned-bottom-rows-container, 
 .ag-grid-scrolling-rows {
   background-color: var(--color-gray-5);
@@ -480,6 +459,10 @@
 .is-empty .ag-grid-pinned-bottom-rows-container,
 .is-empty .ag-grid-scrolling-rows {
   background-color: var(--color-gray-0);
+}
+
+.ag-theme-alpine.no-header.is-empty .ag-layout-auto-height .ag-grid-scrolling-rows {
+  min-height: 0 !important;
 }
 
 /* autoHeight 모드 시 불필요하게 크게 잡히는 AG Grid 기본 min-height(50px/150px) 제거 */
@@ -520,7 +503,6 @@
   box-sizing: border-box !important;
   opacity: 1 !important;
 }
-
 
 /*ag-color*/
 .isHover {
@@ -583,12 +565,18 @@
   background-color: var(--color-gray-30) !important;
   color: #000 !important;
 }
+.ag-row-hover .editable-cell {
+  background: var(--color-information-10);
+}
+.ag-checkbox-cell,
+.editable-cell.text-center,
+.editable-cell.text-center .ag-cell-wrapper {
+  justify-content: center;
+}
 .editable-cell {
   background: var(--color-information-5);
 }
-.editable-cell.text-center {
-  justify-content: center;
-}
+
 /* 텍스트 인풋 포커스 라인 */
 .ag-theme-alpine .ag-input-field-input:focus {
   border-color: #000000 !important; /* 원하는 색상 */
@@ -606,10 +594,15 @@
 .ag-theme-alpine .ag-cell-inline-editing .ag-input-field-input:focus,
 .ag-theme-alpine .ag-cell-inline-editing select:focus,
 .ag-theme-alpine .ag-cell-inline-editing .ag-picker-field-wrapper:focus-within {
-  border-color: transparent !important;
   outline: none !important;
 }
 
+.ag-theme-alpine .ag-cell-inline-editing[col-id="dt.isamt"]:not(:focus-within) {
+  border-color: transparent !important;
+}
+.ag-theme-alpine.is-arrow-repeating .ag-cell-inline-editing[col-id="dt.isamt"] {
+  border-color: transparent !important;
+}
 /* 라디오 버튼 스타일 */
 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper {
   position: relative;
@@ -675,7 +668,7 @@
 
 .ag-theme-alpine.small .ag-cell {
   min-height: 2.3rem; /* 2.4rem 행 높이 내부 보더(1px) 고려 */
-  line-height: 2.3rem;
+  line-height: 1.6;
 }
 
 /* 셀 내부 인풋/셀렉트 에디터 높이 보정 */
@@ -685,6 +678,9 @@
   min-height: 2rem !important;
 }
 
+.ag-theme-alpine.small button[data-size="sm"] {
+  height: 1.8rem;
+}
 
 .pointer-events-none .ag-selection-checkbox .ag-wrapper {
   background-color: var(--color-gray-10) !important;
@@ -1049,7 +1045,7 @@ html.v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper {
 
 .v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper.ag-checked,
 html.v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper.ag-checked {
-  border-color: #ff5c2e !important;
+  border-color: var(--color-primary-50) !important;
   background-color: #ffffff !important;
 }
 
@@ -1072,7 +1068,7 @@ html.v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper::after {
 
 .v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper.ag-checked::after,
 html.v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper.ag-checked::after {
-  background-color: #ff5c2e !important;
+  background-color: var(--color-primary-50) !important;
   background-image: none !important;
   -webkit-mask-image: none !important;
   mask-image: none !important;
@@ -1193,17 +1189,6 @@ html.v109 .ag-theme-alpine.radio-selection .ag-checkbox-input-wrapper.ag-checked
   pointer-events: none;
 }
 
-.pointer-events-none .ag-selection-checkbox .ag-wrapper {
-  background-color: var(--color-gray-10) !important;
-  border: 1px solid var(--color-gray-20) !important;
-}
-
-.pointer-events-none .ag-selection-checkbox .ag-wrapper::after {
-  /* mask-image: none !important; */
-  background-color: var(--color-gray-50) !important;
-  mask-image: var(--ag-checkbox-checked-shape-image);
-}
-
 /* Chrome 109 전용 pointer-events-none 호환 보정 (크롬 150 영향 0.000% 완전 차단) */
 .v109 .pointer-events-none .ag-selection-checkbox .ag-wrapper,
 .v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper,
@@ -1260,8 +1245,9 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
 .ag-input-field-input {
   box-sizing: border-box;
   border-radius: 0.4rem;
-  padding: 0.2rem 0.8rem;
-  height: 2.5rem;
+  padding: 0 0.4rem !important;
+  height: 2.5rem !important;
+  min-height: 2.5rem !important;
 }
 
 .ag-picker-field-wrapper {
@@ -1270,9 +1256,6 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
 .ag-picker-field-display {
   text-align: left;
 }
-/* .ag-picker-field-wrapper .ag-picker-field-display {
-  text-align: right;
-} */
 
 .ag-input-field-input.ag-number-field-input {
   text-align: right;
@@ -1282,13 +1265,6 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
 .ag-icon {
   width: 1.6rem !important;
   height: 1.6rem !important;
-}
-
-.ag-picker-field-wrapper,
-.ag-input-field-input {
-  padding: 0 0.4rem !important;
-  height: 2.5rem !important;
-  min-height: 2.5rem !important;
 }
 
 .ag-icon-small-down::before {
@@ -1671,7 +1647,9 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
   margin: 0 !important;
   box-sizing: border-box !important;
 }
-
+.ag-cell.ag-cell-inline-editing{
+  border-color: transparent !important;
+}
 .ag-cell.ag-cell-inline-editing .ag-rich-select,
 .ag-cell.ag-cell-inline-editing .ag-cell-editor.ag-select-cell-editor,
 .ag-cell.ag-cell-inline-editing select {
@@ -1716,88 +1694,6 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
   height: 39rem !important;
   min-height: 39rem !important;
   max-height: 39rem !important;
-}
-
-.ag-theme-alpine[data-row='1'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='2'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='3'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='4'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='5'] .ag-root-wrapper-body .ag-overlay {
-  position: absolute;
-  bottom: 0;
-  top: auto;
-}
-.ag-theme-alpine[data-row] .ag-root-wrapper.ag-layout-normal {
-  height: 15rem !important;
-  max-height: 100% !important;
-  min-height: 15rem !important;
-  overflow-y: auto !important;
-}
-.ag-theme-alpine[data-row='0'] .ag-root-wrapper.ag-layout-normal {
-  height: 0 !important;
-  max-height: 100% !important;
-  min-height: 0 !important;
-  overflow-y: auto !important;
-}
-.ag-theme-alpine[data-row='1'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='1'] .ag-root-wrapper.ag-layout-normal {
-  height: 3rem !important;
-  min-height: 3rem !important;
-  max-height: 3rem !important;
-}
-.ag-theme-alpine[data-row='2'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='2'] .ag-root-wrapper.ag-layout-normal {
-  height: 6rem !important;
-  min-height: 6rem !important;
-  max-height: 6rem !important;
-}
-.ag-theme-alpine[data-row='3'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='3'] .ag-root-wrapper.ag-layout-normal {
-  height: 9rem !important;
-  min-height: 9rem !important;
-  max-height: 9rem !important;
-}
-.ag-theme-alpine[data-row='4'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='4'] .ag-root-wrapper.ag-layout-normal {
-  height: 12rem !important;
-  min-height: 12rem !important;
-  max-height: 12rem !important;
-}
-.ag-theme-alpine[data-row='5'] .ag-root-wrapper-body .ag-overlay,
-.ag-theme-alpine[data-row='5'] .ag-root-wrapper.ag-layout-normal {
-  height: 15rem !important;
-  min-height: 15rem !important;
-  max-height: 15rem !important;
-}
-
-.ag-theme-alpine.inner-scroll[data-row='0'] .ag-header-row {
-  width: 100% !important;
-}
-
-.ag-theme-alpine.inner-min-scroll .ag-root-wrapper.ag-layout-normal {
-  height: 3rem !important;
-  min-height: 3rem !important;
-  max-height: 100% !important;
-  overflow-y: auto !important;
-}
-
-.ag-theme-alpine.inner-scroll.inner-min-scroll[data-row='2'] .ag-root-wrapper.ag-layout-normal {
-  height: 9rem !important;
-  min-height: 9rem !important;
-  max-height: 100% !important;
-  overflow-y: auto !important;
-}
-.ag-theme-alpine.inner-scroll.inner-min-scroll[data-row='5'] .ag-root-wrapper.ag-layout-normal {
-  height: 18rem !important;
-  min-height: 18rem !important;
-  max-height: 100% !important;
-  overflow-y: auto !important;
-}
-.ag-theme-alpine.inner-scroll.inner-min-scroll[data-row='10'] .ag-root-wrapper.ag-layout-normal {
-  height: 33rem !important;
-  min-height: 33rem !important;
-  max-height: 100% !important;
-  overflow-y: auto !important;
 }
 
 .ag-theme-alpine.is-loading .ag-body.ag-layout-normal,
@@ -1850,15 +1746,15 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
   --ag-row-group-indent-size: 1rem !important;
 }
 .ag-row-group-indent-0 { padding-left: 0 !important; }
-.ag-row-group-indent-1 { padding-left: 2rem !important; }
-.ag-row-group-indent-2 { padding-left: 4rem !important; }
-.ag-row-group-indent-3 { padding-left: 6rem !important; }
-.ag-row-group-indent-4 { padding-left: 0rem !important; }
-.ag-row-group-indent-5 { padding-left: 0rem !important; }
-.ag-row-group-indent-6 { padding-left: 0rem !important; }
-.ag-row-group-indent-7 { padding-left: 0rem !important; }
-.ag-row-group-indent-8 { padding-left: 0rem !important; }
-.ag-row-group-indent-9 { padding-left: 0rem !important; }
+.ag-row-group-indent-1 { padding-left: 1rem !important; }
+.ag-row-group-indent-2 { padding-left: 2rem !important; }
+.ag-row-group-indent-3 { padding-left: 3rem !important; }
+.ag-row-group-indent-4 { padding-left: 4rem !important; }
+.ag-row-group-indent-5 { padding-left: 5rem !important; }
+.ag-row-group-indent-6 { padding-left: 6rem !important; }
+.ag-row-group-indent-7 { padding-left: 7rem !important; }
+.ag-row-group-indent-8 { padding-left: 8rem !important; }
+.ag-row-group-indent-9 { padding-left: 9rem !important; }
 
 /* 20. 예상보험료 바 최소 높이 */
 .class-expected-premium-bar {
@@ -1932,422 +1828,62 @@ html.v109 .pointer-events-none .ag-selection-checkbox .ag-checkbox-input-wrapper
  * agGridRe copy.css에는 존재하나 agGridRe.css에 누락되었던 스타일 모음
  * ========================================================================== */
 
-/* 1. 숫자/폰트 전용 클래스 */
-.num-font,
-.font-notosans,
-.ag-theme-alpine .num-font,
-.ag-theme-alpine .font-notosans,
-.ag-cell.num-font,
-.ag-cell.font-notosans {
-  font-family: 'NotoSansKRNumber', 'Malgun Gothic', '맑은 고딕', sans-serif !important;
-}
-
-/* 2. 헤더 높이 3rem 변수 (.th-s) */
-.ag-theme-alpine.th-s {
-  --ag-header-height: 3rem;
-}
-
-/* 3. 리액트 컨테이너 및 오버레이 로딩 스타일 */
-.ag-react-container > div {
-  background-color: transparent !important;
-}
-
-.ag-root-wrapper .ag-overlay-loading-wrapper > div {
-  background-color: transparent !important;
-}
-.ag-center-cols-container > .ag-row-odd {
-  background-color: transparent;
-}
-
-.ag-overlay-loading-center {
-  box-shadow: none;
-  border: 0;
-}
-.ag-overlay-loading-center .ag-loading-icon {
-  display: none;
-}
-.ag-overlay-loading-center .ag-loading-text {
-  display: none;
-}
-
-.ag-center-cols-viewport {
-  min-height: 0rem !important;
-}
-
-.ag-overlay-wrapper {
-  padding-bottom: 3rem;
-  padding-top: 3rem !important;
-}
-
-/* 4. 병합 셀(Row Span) 스타일 */
-.ag-row .ag-cell.row-span-cell,
-.ag-cell.row-span-cell,
-.ag-theme-alpine .ag-cell.row-span-cell,
-.ag-theme-alpine .ag-spanned-cell-wrapper,
-.ag-theme-alpine .ag-spanned-cell {
-  background-color: #fff !important;
-  z-index: 2 !important;
-}
-
-.ag-theme-alpine .ag-spanned-cell.editable-cell {
-  background-color: var(--color-information-5) !important;
-}
-
-.ag-row.ag-row-even .ag-cell.row-span-cell,
-.ag-row.ag-row-odd .ag-cell.row-span-cell {
-  background-color: #fff !important;
-}
-
-/* 5. 헤더 구분선 및 라벨 스타일 */
-.ag-header-group-cell.ag-column-first.ag-header-group-cell-with-group {
+ .ag-overlay {
+  padding-top: 3rem;
+ }
+ .ag-theme-alpine:has(.ag-header-row[aria-rowindex="2"]) .ag-overlay {
+  padding-top: 6rem;
+ }
+.ag-theme-alpine:has(.ag-header-row[aria-rowindex="3"]) .ag-overlay {
+  padding-top: 9rem;
+ }
+.ag-theme-alpine:has(.ag-header-row[aria-rowindex="4"]) .ag-overlay {
+  padding-top: 12rem;
+ }
+ .ag-theme-alpine.ag-border-r .ag-cell.ag-column-last {
   border-right: 1px solid var(--color-gray-10) !important;
-}
-
-.ag-theme-alpine .ag-header-group-cell.ag-header-left-divider,
-.ag-theme-alpine .ag-header-cell.ag-header-left-divider {
-  border-left: 0.1rem solid var(--color-gray-10) !important;
-}
-
-.ag-theme-alpine .ag-header-group-cell.ag-header-right-divider,
-.ag-theme-alpine .ag-header-cell.ag-header-right-divider {
-  border-right: 0.1rem solid var(--color-gray-10) !important;
-}
-
-.ag-header-cell-text {
-  width: 100%;
-  display: block;
-  text-align: center;
-  line-height: 1;
-  font-size: 1.3rem;
-  font-weight: bold;
-  white-space: normal;
-  word-break: keep-all;
-}
-
-.ag-header-cell-label .ag-header-cell-text {
-  overflow: visible !important;
-}
-
-.ag-header-group-text {
-  font-size: 1.3rem;
-  font-weight: 700;
-}
-
-/* 6. 행 상태 (ag-row-state-true) */
-.ag-theme-alpine .ag-row.ag-row-state-true .ag-cell {
-  color: var(--color-gray-50);
-}
-.ag-theme-alpine .ag-row.ag-row-state-true .ag-cell button {
-  color: initial;
-}
-.ag-theme-alpine .ag-row.ag-row-state-true .ag-cell button[data-variant='outlined'] span {
-  color: var(--color-primary-50);
-}
-.ag-theme-alpine .ag-row.ag-row-state-true {
-  --color-text-base: var(--color-gray-50);
-}
-
-/* 7. Ltpa010 특화 그리드 스타일 */
-.ltpa010-grid .ag-cell[col-id='ag-Grid-SelectionColumn'] {
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-}
-
-.ltpa010-grid .ag-cell[col-id='ag-Grid-SelectionColumn'] .ag-cell-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-}
-
-.ltpa010-grid .ag-cell[col-id='ag-Grid-SelectionColumn'] .ag-selection-checkbox {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.ltpa010-grid .ag-header {
-  height: 6.1rem !important;
-  min-height: 6.1rem !important;
-}
-.ltpa010-grid .ag-header-row,
-.ltpa010-grid .ag-header-cell {
-  height: 6rem !important;
-}
-
-/* 8. no-header 완전 숨김 스타일 확장 */
-.no-header .ag-header,
-.no-header .ag-pinned-left-header,
-.no-header .ag-pinned-right-header {
-  display: none !important;
-  height: 0 !important;
-  min-height: 0 !important;
-  border: 0 !important;
-}
-
-.no-header .ag-root-wrapper-body {
-  border-top: 0 !important;
-}
-
-.no-header .ag-root-wrapper,
-.no-header .ag-root {
-  border: 0 !important;
-  box-shadow: none !important;
-}
-
-/* 9. 말줄임(truncate) 클래스 */
-[role='checkbox'].truncate > div {
-  width: 100%;
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.truncate-no .truncate-no {
-  padding-right: 0.2rem;
-}
-.truncate-no {
-  overflow: hidden;
-  text-overflow: clip;
-  white-space: nowrap;
-}
-
-/* 10. 신규 행 및 셀 에디터 관련 스타일 */
-.ag-row-new .editable-cell svg {
-  display: block;
-}
-
-.no-edited svg {
-  display: none !important;
-}
-
-.no-edited {
-  background-color: transparent !important;
-}
-
-.isStandardGroup,
-.ag-row-group-expanded .isStandardGroup,
-.ag-row-group-contracted .isStandardGroup {
-  background-color: #fff !important;
-}
-
-.isError .ag-cell-value {
-  font-weight: 700;
-  color: var(--color-text-danger) !important;
-  background-color: var(--color-warning-10) !important;
-}
-
-.style-select button {
-  display: flex;
-  align-items: center;
-  justify-content: end;
-  gap: 0.4rem;
-}
-
-.style-select button::after {
-  content: '';
-  display: none;
-  width: 1.6rem;
-  height: 1.6rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M12.134 5.33325C12.5929 5.33325 12.8361 5.90224 12.5313 6.26236L8.39784 11.1458C8.18629 11.3957 7.81413 11.3957 7.60257 11.1458L3.46846 6.26236C3.16396 5.90222 3.40765 5.33325 3.86642 5.33325H12.134Z' fill='%23545454'/%3E%3C/svg%3E");
-}
-
-.ag-row-selected .style-select button::after {
-  display: block;
-}
-
-/* 11. 정렬 아이콘 및 헤더 메뉴 버튼 제어 */
-:where(.ag-ltr) .ag-sort-indicator-icon {
-  padding-left: 0 !important;
-}
-
-.ag-header-cell-comp-wrapper :where(.ag-icon):before,
-.ag-header-cell-comp-wrapper .ag-icon {
-  width: 1.2rem !important;
-  height: 1.2rem !important;
-  transform: translateY(0.05rem);
-}
-.ag-icon-none::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M11.3981 2.6878C11.7169 2.32385 12.2836 2.32374 12.6022 2.6878L17.8395 8.67315C18.2919 9.19043 17.9242 10.0003 17.237 10.0003H13.0993V14.0003H17.237C17.9241 14.0003 18.2915 14.8092 17.8395 15.3265L12.6022 21.3118C12.2835 21.6761 11.7168 21.6761 11.3981 21.3118L6.16081 15.3265C5.70859 14.8092 6.07615 14.0003 6.76335 14.0003H10.9001V10.0003H6.76335C6.07603 10.0003 5.70821 9.19042 6.16081 8.67315L11.3981 2.6878Z' fill='%23414141'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M11.3981 2.6878C11.7169 2.32385 12.2836 2.32374 12.6022 2.6878L17.8395 8.67315C18.2919 9.19043 17.9242 10.0003 17.237 10.0003H13.0993V14.0003H17.237C17.9241 14.0003 18.2915 14.8092 17.8395 15.3265L12.6022 21.3118C12.2835 21.6761 11.7168 21.6761 11.3981 21.3118L6.16081 15.3265C5.70859 14.8092 6.07615 14.0003 6.76335 14.0003H10.9001V10.0003H6.76335C6.07603 10.0003 5.70821 9.19042 6.16081 8.67315L11.3981 2.6878Z' fill='%23414141'/%3E%3C/svg%3E") !important;
-  background-color: var(--color-gray-60) !important;
-}
-.ag-icon-desc::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M11.9995 2.34216C12.7276 2.34232 13.3176 2.93215 13.3176 3.6603V13.2501H18.2776C19.1015 13.2501 19.5423 14.221 18.9999 14.841L12.7217 22.0147C12.3397 22.4513 11.6604 22.4513 11.2784 22.0147L5.00024 14.841C4.45769 14.221 4.89861 13.2501 5.72253 13.2501H10.6813V3.6603C10.6813 2.93218 11.2714 2.34237 11.9995 2.34216Z' fill='%23414141'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M11.9995 2.34216C12.7276 2.34232 13.3176 2.93215 13.3176 3.6603V13.2501H18.2776C19.1015 13.2501 19.5423 14.221 18.9999 14.841L12.7217 22.0147C12.3397 22.4513 11.6604 22.4513 11.2784 22.0147L5.00024 14.841C4.45769 14.221 4.89861 13.2501 5.72253 13.2501H10.6813V3.6603C10.6813 2.93218 11.2714 2.34237 11.9995 2.34216Z' fill='%23414141'/%3E%3C/svg%3E") !important;
-  background-color: var(--color-gray-60) !important;
-}
-.ag-icon-asc::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M11.9995 2.34216C12.7276 2.34232 13.3176 2.93215 13.3176 3.6603V13.2501H18.2776C19.1015 13.2501 19.5423 14.221 18.9999 14.841L12.7217 22.0147C12.3397 22.4513 11.6604 22.4513 11.2784 22.0147L5.00024 14.841C4.45769 14.221 4.89861 13.2501 5.72253 13.2501H10.6813V3.6603C10.6813 2.93218 11.2714 2.34237 11.9995 2.34216Z' fill='%23414141'/%3E%3C/svg%3E") !important;
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M11.9995 2.34216C12.7276 2.34232 13.3176 2.93215 13.3176 3.6603V13.2501H18.2776C19.1015 13.2501 19.5423 14.221 18.9999 14.841L12.7217 22.0147C12.3397 22.4513 11.6604 22.4513 11.2784 22.0147L5.00024 14.841C4.45769 14.221 4.89861 13.2501 5.72253 13.2501H10.6813V3.6603C10.6813 2.93218 11.2714 2.34237 11.9995 2.34216Z' fill='%23414141'/%3E%3C/svg%3E") !important;
-  transform: rotate(180deg);
-  background-color: var(--color-gray-60) !important;
-}
-
-.ag-header-cell-menu-button {
-  display: none !important;
-}
-
-/* 12. modify-cell 및 헤더 컬러/preline 스타일 */
-.modify-cell {
-  background-color: #cbe3ff !important;
-}
-
-.ag-theme-alpine .ag-header-group-cell.ag-header-color,
-.ag-theme-alpine .ag-header-cell.ag-header-color {
-  background-color: var(--color-primary-15) !important;
-}
-.ag-header-cell.ag-header-color {
-  border-right: 0.1rem solid var(--color-white) !important;
-}
-
-.ag-theme-alpine.ag-header-color-grid {
-  --ag-header-row-border: solid 0.1rem var(--color-white);
-}
-.ag-theme-alpine
-  :where(.ag-header-cell.ag-header-color:not(.ag-header-span-height.ag-header-span-total, .ag-header-parent-hidden)) {
-  border-top: 0.1rem solid var(--color-white) !important;
-}
-
-.ag-theme-alpine.ag-header-preline-grid .ag-header-cell.ag-header-preline .ag-header-cell-text {
-  white-space: pre-line !important;
-  line-height: 1.2;
-  text-align: center;
-}
-.ag-header-group-cell .ag-header-cell-comp-wrapper .ag-header-group-text {
-  overflow: visible;
-}
-
-.cell-span-style {
-  background-color: #ffffff;
-  border-bottom: 1px solid #dde2eb !important;
-  display: flex;
-  align-items: center;
-  z-index: 1;
-}
-
-.row-cloning .ag-cell {
-  background-color: var(--color-yellow-10) !important;
-}
-
-.ltpz020-table-1 .ag-header {
-  display: none !important;
-}
-.ltpz020-table-1 .ag-cell:first-child {
-  background-color: var(--color-gray-5);
-  font-weight: 700;
-}
-.ltpz020-table-1 .ag-cell:first-child.editable-cell {
-  background-color: var(--color-information-5);
-}
-
-/* 13. Rich Select 세부 아이템 스타일 */
-.ag-select-list-item,
-.ag-rich-select-row,
-.ag-list-item {
-  position: relative !important;
-  top: auto !important;
-  left: auto !important;
-  width: 100% !important;
-  min-width: max-content !important;
-  height: 2.6rem !important;
-  min-height: 2.6rem !important;
-  line-height: 2.6rem !important;
-  display: flex !important;
-  align-items: center !important;
-  font-size: 1.2rem !important;
-  color: #1e293b !important;
-  letter-spacing: 0 !important;
-  white-space: nowrap !important;
-  cursor: pointer !important;
-  box-sizing: border-box !important;
-  text-overflow: clip !important;
-  padding-left: 0.8rem !important;
-  padding-right: 1.8rem !important;
-}
-
-.ag-rich-select-row * {
-  font-size: 1.2rem !important;
-  letter-spacing: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  box-sizing: border-box !important;
-}
-
-.ag-cell.ag-cell-inline-editing .ag-rich-select,
-.ag-cell.ag-cell-inline-editing .ag-cell-editor.ag-select-cell-editor,
-.ag-cell.ag-cell-inline-editing select {
-  height: 100% !important;
-  min-height: 100% !important;
-  border: transparent !important;
-  border-radius: 0.4rem !important;
-  font-size: 1.2rem !important;
-  letter-spacing: 0 !important;
-  box-sizing: border-box !important;
-  display: flex !important;
-  align-items: center !important;
-}
-
-.ag-cell.ag-cell-inline-editing .ag-rich-select-value {
-  padding-left: 0.3rem !important;
-  padding-right: 0rem !important;
-  font-size: 1.2rem !important;
-  letter-spacing: -0.04rem !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: clip !important;
-}
-
-/* 14. Ltpz012 전용 최종 그리드 스타일 */
-.ltpz012-final-grid .ag-cell b {
-  font-weight: 700;
-}
-.ltpz012-final-grid .ag-cell {
-  font-weight: 700;
-  color: var(--color-primary-50) !important;
-}
-
-.ag-cell-value[role='presentation'] {
-  letter-spacing: -0.05rem !important;
-  padding-right: 0.05rem !important;
-}
-
-.ag-theme-alpine.ag-border-r .ag-cell.ag-column-last {
-  border-right: 1px solid var(--color-gray-10) !important;
-}
-.ag-theme-alpine .ag-grid-pinned-left-cells .ag-header-cell.ag-header-cell-last-left-pinned,
-.ag-theme-alpine .ag-cell.ag-cell-last-left-pinned,
-.ag-theme-alpine .ag-grid-pinned-left-cells .ag-header-cell.ag-header-cell-last-left-pinned.ag-column-last,
-.ag-theme-alpine .ag-cell.ag-cell-last-left-pinned.ag-column-last {
+ }
+ .ag-theme-alpine .ag-grid-pinned-left-cells .ag-header-cell.ag-header-cell-last-left-pinned,
+ .ag-theme-alpine .ag-cell.ag-cell-last-left-pinned,
+ .ag-theme-alpine .ag-grid-pinned-left-cells .ag-header-cell.ag-header-cell-last-left-pinned.ag-column-last,
+ .ag-theme-alpine .ag-cell.ag-cell-last-left-pinned.ag-column-last {
   border-right: 1px solid var(--color-warning-30) !important;
+ }
+ .tooltip-hidden-toggle .ag-toggle {
+  display: none !important;
+ }
+.tooltip-hidden-toggle.show-product-tooltip .ag-tooltip {
+  display: flex !important;
+}
+.ag-theme-alpine.small .ag-header-row[style*='height: 0'],
+.ag-theme-alpine.small .ag-header-row[style*='height:0']{
+  display: none !important;;
+}
+.ag-theme-alpine.small .ag-header-row[style*='height: 0'] .ag-header-cell,
+.ag-theme-alpine.small .ag-header-row[style*='height:0'] .ag-header-cell{
+  display: none !important;;
 }
 
-/* ===== 병합 헤더 셀 (여러 컬럼의 헤더를 1칸처럼 가로 병합 표시) ===== */
 .ag-theme-alpine .ag-header-cell.header-merge-left,
 .ag-theme-alpine .ag-header-cell.header-merge-center {
   border-right: none !important;
   overflow: visible !important;
   z-index: 10 !important;
 }
-
-.ag-theme-alpine .ag-header-cell.header-merge-left::after,
-.ag-theme-alpine .ag-header-cell.header-merge-center::after {
-  display: none !important;
-}
-
 .ag-theme-alpine .ag-header-cell.header-merge-left .ag-header-cell-comp-wrapper,
 .ag-theme-alpine .ag-header-cell.header-merge-center .ag-header-cell-comp-wrapper {
   overflow: visible !important;
   position: static !important;
 }
-
 .ag-theme-alpine .ag-header-cell.header-merge-right {
-  border-left: none !important;
+  border-left:none !important;
 }
-
-/* Ltpz076 적용대상 신규 추가 행/셀 강조 색상 */
-.ag-theme-alpine .ag-row.is-added,
-.ag-theme-alpine .ag-row.is-added .ag-cell,
-.ag-theme-alpine .ag-cell.is-added {
-  background-color: var(--color-primary-10) !important;
+.ag-cell.cell-greater {
+  background-color: var(--color-information-10) !important;
+}
+.ag-cell.cell-less {
+  background-color: var(--color-danmger-10) !important;
+}
+.ag-cell.is-add {
+  background-color: var(--color-success-10) !important;
 }

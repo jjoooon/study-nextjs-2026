@@ -275,6 +275,150 @@ const DummyData: AgGridRow[] = [
     field02: '인수기준',
     field03: '100',
   },
+  {
+    id: 7,
+    field01: '7',
+    field02: '특인대상',
+    field03: '담보 가입한도 조정대상: 고혈압',
+  },
+  {
+    id: 8,
+    field01: '8',
+    field02: '참고사항',
+    field03: '최근 3년이내 입원 이력이 확인되었습니다.(담당: 장기 U/W파트)',
+  },
+  {
+    id: 9,
+    field01: '9',
+    field02: '인수기준',
+    field03: '[암진단비(유사암제외)[전체누적][인수한도: 5000만]]',
+  },
+  {
+    id: 10,
+    field01: '10',
+    field02: '인수기준',
+    field03: '[뇌혈관질환진단비[전체누적][인수한도: 2000만]]',
+  },
+  {
+    id: 11,
+    field01: '11',
+    field02: '특인대상',
+    field03: '할증 또는 부담보 심사대상: 디스크(추간판탈출증)',
+  },
+  {
+    id: 12,
+    field01: '12',
+    field02: '참고사항',
+    field03: '기계약 합산 보험료 한도 확인 필요',
+  },
+  {
+    id: 13,
+    field01: '13',
+    field02: '인수기준',
+    field03: '[허혈성심장질환진단비[전체누적][인수한도: 2000만]]',
+  },
+  {
+    id: 14,
+    field01: '14',
+    field02: '인수기준',
+    field03: '[상해사망[전체누적][인수한도: 1억]]',
+  },
+  {
+    id: 15,
+    field01: '15',
+    field02: '참고사항',
+    field03: '직업급수 변경에 따른 담보별 가입금액 재산출 대상',
+  },
+  {
+    id: 16,
+    field01: '16',
+    field02: '특인대상',
+    field03: '담보 가입한도 조정대상: 갑상선결절',
+  },
+  {
+    id: 17,
+    field01: '17',
+    field02: '인수기준',
+    field03: '[질병입원일당[전체누적][인수한도: 5만]]',
+  },
+  {
+    id: 18,
+    field01: '18',
+    field02: '인수기준',
+    field03: '[상해입원일당[전체누적][인수한도: 5만]]',
+  },
+  {
+    id: 19,
+    field01: '19',
+    field02: '참고사항',
+    field03: '고지사항 추가 확인서류 제출 필요(진단서/소견서)',
+  },
+  {
+    id: 20,
+    field01: '20',
+    field02: '특인대상',
+    field03: '담보 가입한도 조정대상: 당뇨병',
+  },
+  {
+    id: 21,
+    field01: '21',
+    field02: '인수기준',
+    field03: '[질병수술비[전체누적][인수한도: 100만]]',
+  },
+  {
+    id: 22,
+    field01: '22',
+    field02: '인수기준',
+    field03: '[상해수술비[전체누적][인수한도: 100만]]',
+  },
+  {
+    id: 23,
+    field01: '23',
+    field02: '참고사항',
+    field03: '타사 누적 가입금액 조회 결과 확인 필요',
+  },
+  {
+    id: 24,
+    field01: '24',
+    field02: '특인대상',
+    field03: '부담보 검토대상: 위염 및 십이지장염',
+  },
+  {
+    id: 25,
+    field01: '25',
+    field02: '인수기준',
+    field03: '[골절진단비[전체누적][인수한도: 50만]]',
+  },
+  {
+    id: 26,
+    field01: '26',
+    field02: '인수기준',
+    field03: '[화상진단비[전체누적][인수한도: 50만]]',
+  },
+  {
+    id: 27,
+    field01: '27',
+    field02: '참고사항',
+    field03: '계약자-피보험자 관계 증빙서류 확인 대상',
+  },
+  {
+    id: 28,
+    field01: '28',
+    field02: '특인대상',
+    field03: '담보 가입한도 조정대상: 백내장',
+  },
+  {
+    id: 29,
+    field01: '29',
+    field02: '인수기준',
+    field03: '[후유장해(3%이상)[전체누적][인수한도: 5000만]]',
+  },
+  {
+    id: 30,
+    field01: '30',
+    field02: '참고사항',
+    field03: '심사 완료 후 설계 확정 가능(담당: 장기 U/W파트)',
+  },
 ];
 
 interface Ltpa35004Props {
@@ -498,8 +642,11 @@ export function Ltpa35004({ onClose }: Ltpa35004Props = {}) {
           <LayoutMainBody>
             <LayoutScrollWrap>
               <LayoutScrollItem>
-                <Grid className="w-full h-full grid-cols-[1fr_30.7rem] overflow-x-hidden" gap={3}>
-                  <Grid className="h-full grid-rows-[1fr_auto] gap-3">
+                <Grid
+                  className="w-full h-full grid-cols-[1fr_30.7rem] grid-rows-[minmax(0,1fr)] overflow-x-hidden"
+                  gap={3}
+                >
+                  <Grid className="h-full grid-rows-[minmax(0,1fr)_auto] gap-3">
                     <Gcol className="h-full">
                       <ConTit>
                         <ConTitName>지침세부내용</ConTitName>
