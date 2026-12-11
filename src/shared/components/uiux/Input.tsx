@@ -57,7 +57,7 @@ interface UIInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>,
   onErrorChange?: (nextError: boolean) => void;
   e2eType?: number;
   /** 허용할 문자 종류 화이트리스트 필터 */
-  charFilter?: 'ko' | 'en' | 'num' | 'en-num' | 'ko-en' | 'ko-en-num' | 'num-dash';
+  charFilter?: 'ko' | 'en' | 'num' | 'num-dot' | 'en-num' | 'ko-en' | 'ko-en-num' | 'num-dash';
   /** 입력 최대 길이 지정 */
   maxLength?: number;
   /** 입력 최소 길이 지정 */
@@ -93,6 +93,7 @@ const CHAR_FILTER_PATTERNS: Record<string, RegExp> = {
   ko: /[^가-힣ㄱ-ㅎㅏ-ㅣ]/g,
   en: /[^a-zA-Z]/g,
   num: /[^0-9]/g,
+  'num-dot': /[^0-9.]/g,
   'en-num': /[^a-zA-Z0-9]/g,
   'ko-en': /[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z]/g,
   'ko-en-num': /[^가-힣ㄱ-ㅎㅏ-ㅣa-zA-Z0-9]/g,
@@ -101,7 +102,14 @@ const CHAR_FILTER_PATTERNS: Record<string, RegExp> = {
 
 /** 허용되지 않은 문자를 제거해 반환 */
 function applyCharFilter(value: string, filter: string): string {
-  return value.replace(CHAR_FILTER_PATTERNS[filter] ?? /$/g, '');
+  const filtered = value.replace(CHAR_FILTER_PATTERNS[filter] ?? /$/g, '');
+  if (filter === 'num-dot') {
+    // 소수점은 첫 번째 하나만 허용
+    const firstDot = filtered.indexOf('.');
+    if (firstDot === -1) return filtered;
+    return filtered.slice(0, firstDot + 1) + filtered.slice(firstDot + 1).replace(/\./g, '');
+  }
+  return filtered;
 }
 
 /** 숫자 문자열을 천 단위 콤마 형식으로 변환 (소수점 보존) */

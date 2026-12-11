@@ -139,6 +139,27 @@ import { Input } from '@uiux/Input';
               <MaskingDocExample />
             </Gcol>
 
+            <h2 className="mt-8">CharFilter (허용 문자 제한)</h2>
+            <p>
+              charFilter prop으로 입력 가능한 문자 종류를 제한합니다. 소수점 숫자는 <code>num-dot</code>을 사용하며, 소수점은
+              하나만 입력할 수 있습니다.
+            </p>
+            <Gcol
+              gap={4}
+              className="p-16 border border-[var(--color-gray-10)] border-dashed bg-[var(--color-gray-0)] rounded-[1rem] w-full"
+            >
+              <Grow gap={8} className="flex-wrap">
+                <Input charFilter="ko" placeholder="ko (한글)" />
+                <Input charFilter="en" placeholder="en (영문)" />
+                <Input charFilter="num" placeholder="num (정수)" />
+                <Input charFilter="num-dot" placeholder="num-dot (소수점 숫자)" />
+                <Input charFilter="num-dash" placeholder="num-dash (숫자, -)" />
+                <Input charFilter="en-num" placeholder="en-num (영문+숫자)" />
+                <Input charFilter="ko-en" placeholder="ko-en (한글+영문)" />
+                <Input charFilter="ko-en-num" placeholder="ko-en-num (한글+영문+숫자)" />
+              </Grow>
+            </Gcol>
+
             <h2 className="mt-8">Focus Control (Ref)</h2>
             <p>버튼 클릭 시 ref.current.focus()를 호출하여 Input에 포커스를 부여할 수 있습니다.</p>
             <Gcol
@@ -267,6 +288,12 @@ import { Input } from '@uiux/Input';
     },
     restrictChars: {
       control: { type: 'boolean' },
+      table: { category: '설정 props' },
+    },
+    charFilter: {
+      control: { type: 'select' },
+      options: [undefined, 'ko', 'en', 'num', 'num-dot', 'en-num', 'ko-en', 'ko-en-num', 'num-dash'],
+      description: '허용할 문자 종류 (num-dot: 숫자 + 소수점 1개)',
       table: { category: '설정 props' },
     },
     forceFocused: {
