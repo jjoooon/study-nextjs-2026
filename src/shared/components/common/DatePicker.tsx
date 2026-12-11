@@ -98,6 +98,14 @@ function parseDateFromDigits(digits: string) {
   return isActualValid ? dateObj : undefined;
 }
 
+function isSameYearMonth(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth();
+}
+
+function getNextMonthDate(base: Date): Date {
+  return new Date(base.getFullYear(), base.getMonth() + 1, 1);
+}
+
 /**
  * DatePickerInput 컴포넌트의 Props 인터페이스입니다.
  */
@@ -106,7 +114,7 @@ interface UIInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>,
   id?: string;
   /** 단일 날짜 값 (포맷: YYYY-MM-DD) */
   value?: string;
-  /** 기간 선택 모드(`range`)일 때의 시작일 및 종료일 값 */
+  /** 기간 선택 모드(`range` | `linked-range`)일 때의 시작일 및 종료일 값 */
   rangeValue?: {
     /** 시작일 (포맷: YYYY-MM-DD) */
     from?: string;
@@ -117,10 +125,11 @@ interface UIInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>,
    * 날짜 선택 모드
    * - `single`: 단일 날짜 선택
    * - `multiple`: 다중 날짜 선택
-   * - `range`: 기간(시작일~종료일) 선택
+   * - `range`: 독립 2캘린더 기간 선택 (선택한 달력은 고정, 미선택 달력만 연/월 독립 이동)
+   * - `linked-range`: 연동 2개월 기간 선택 (양쪽 달력이 연속 2개월로 함께 이동)
    * @default 'single'
    */
-  mode?: 'single' | 'multiple' | 'range';
+  mode?: 'single' | 'multiple' | 'range' | 'linked-range';
   /**
    * 날짜가 변경되었을 때 호출되는 콜백 함수
    * @param date 마지막으로 선택/입력된 Date 객체 (유효하지 않으면 undefined)
@@ -221,7 +230,8 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
   const fromInputRef = React.useRef<HTMLInputElement>(null);
   const toInputRef = React.useRef<HTMLInputElement>(null);
 
-  const activeInputRef = mode === 'range' ? fromInputRef : singleInputRef;
+  const isRangeMode = mode === 'range' || mode === 'linked-range';
+  const activeInputRef = isRangeMode ? fromInputRef : singleInputRef;
 
   React.useImperativeHandle(ref, () => activeInputRef.current as HTMLInputElement, [activeInputRef]);
 
@@ -242,8 +252,9 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
 
   const [open, setOpen] = React.useState(autoOpen);
   const [isSelectingEnd, setIsSelectingEnd] = React.useState(false);
+  const [lockedCalendar, setLockedCalendar] = React.useState<'left' | 'right' | null>(null);
   const [selected, setSelected] = React.useState<CalendarSelection>(() => {
-    if (mode === 'range' && rangeValue) {
+    if (isRangeMode && rangeValue) {
       const from = parseLocalDate(rangeValue.from);
       const to = parseLocalDate(rangeValue.to);
       if (from && to && isValidDate(from) && isValidDate(to)) {
@@ -256,11 +267,24 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
     return initialValue ? parseLocalDate(initialValue) : undefined;
   });
   const [month, setMonth] = React.useState<Date | undefined>(() => {
-    if (mode === 'range' && rangeValue?.from) {
+    if (isRangeMode && rangeValue?.from) {
       const from = parseLocalDate(rangeValue.from);
       if (isValidDate(from)) return from;
     }
     return initialValue ? parseLocalDate(initialValue) : undefined;
+  });
+  const [leftMonth, setLeftMonth] = React.useState<Date>(() => {
+    const from = rangeValue?.from ? parseLocalDate(rangeValue.from) : undefined;
+    return from && isValidDate(from) ? from : new Date();
+  });
+  const [rightMonth, setRightMonth] = React.useState<Date>(() => {
+    const from = rangeValue?.from ? parseLocalDate(rangeValue.from) : undefined;
+    const to = rangeValue?.to ? parseLocalDate(rangeValue.to) : undefined;
+    const baseLeft = from && isValidDate(from) ? from : new Date();
+    if (to && isValidDate(to) && !isSameYearMonth(baseLeft, to)) {
+      return to;
+    }
+    return getNextMonthDate(baseLeft);
   });
 
   const minDate = React.useMemo(() => {
@@ -308,7 +332,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (nextOpen && mode === 'range') {
+    if (nextOpen && isRangeMode) {
       const currentRangeSelected =
         selected && !Array.isArray(selected) && !(selected instanceof Date) ? selected : undefined;
       const fromDate = currentRangeSelected?.from ? normalizeDate(currentRangeSelected.from) : undefined;
@@ -319,9 +343,16 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
         setIsSelectingEnd(true);
       } else {
         setIsSelectingEnd(false);
+        setLockedCalendar(null);
+        // range 다시 열 때 선택된 기간이 있으면 첫 번째 달력=앞선 날(from), 두 번째 달력=이후 날(to)로 재정렬
+        if (mode === 'range' && fromDate && toDate) {
+          setLeftMonth(fromDate);
+          setRightMonth(isSameYearMonth(fromDate, toDate) ? getNextMonthDate(fromDate) : toDate);
+        }
       }
     } else if (nextOpen) {
       setIsSelectingEnd(false);
+      setLockedCalendar(null);
     }
   };
 
@@ -340,7 +371,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
     setPrevMode(mode);
     setPrevRangeValue(rangeValue);
 
-    if (mode === 'range' && rangeValue) {
+    if (isRangeMode && rangeValue) {
       const from = parseLocalDate(rangeValue.from);
       const to = parseLocalDate(rangeValue.to);
 
@@ -350,6 +381,9 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
       if (isFromValid && isToValid) {
         setSelected({ from, to });
         setMonth(from);
+        setLeftMonth(from);
+        setRightMonth(isSameYearMonth(from, to) ? getNextMonthDate(from) : to);
+        setLockedCalendar(null);
         setRangeInput({
           from: formatDate(from),
           to: formatDate(to),
@@ -358,6 +392,8 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
       } else if (isFromValid) {
         setSelected({ from, to: undefined });
         setMonth(from);
+        setLeftMonth(from);
+        setRightMonth(getNextMonthDate(from));
         setRangeInput({
           from: formatDate(from),
           to: '',
@@ -366,6 +402,10 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
       } else {
         setSelected(undefined);
         setMonth(undefined);
+        const now = new Date();
+        setLeftMonth(now);
+        setRightMonth(getNextMonthDate(now));
+        setLockedCalendar(null);
         setRangeInput({ from: '', to: '' });
         setNumericValue('');
       }
@@ -388,8 +428,18 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
     }
   }
 
-  const handleSelect = (selectedValue: CalendarSelection, selectedDay?: Date) => {
-    if (mode === 'range') {
+  const handleLeftMonthChange = (nextMonth: Date) => {
+    if (isSelectingEnd && lockedCalendar === 'left') return;
+    setLeftMonth(nextMonth);
+  };
+
+  const handleRightMonthChange = (nextMonth: Date) => {
+    if (isSelectingEnd && lockedCalendar === 'right') return;
+    setRightMonth(nextMonth);
+  };
+
+  const handleSelect = (selectedValue: CalendarSelection, selectedDay?: Date, sourceSide?: 'left' | 'right') => {
+    if (isRangeMode) {
       if (selectedDay) {
         const clickedDay = new Date(selectedDay);
         clickedDay.setHours(0, 0, 0, 0);
@@ -417,6 +467,11 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
               setRangeInput({ from: formatDate(nextFrom), to: '' });
               setNumericValue(formatDate(nextFrom).replace(/\D/g, ''));
               setIsSelectingEnd(true);
+              if (mode === 'range' && sourceSide) {
+                setLockedCalendar(sourceSide);
+                if (sourceSide === 'left') setLeftMonth(nextFrom);
+                else setRightMonth(nextFrom);
+              }
               onChange?.(nextFrom, formatDate(nextFrom));
               setInvalidDate(false);
               return;
@@ -435,6 +490,11 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
           setRangeInput({ from: formatDate(nextFrom), to: formatDate(nextTo) });
           setNumericValue(`${formatDate(nextFrom).replace(/\D/g, '')}${formatDate(nextTo).replace(/\D/g, '')}`);
           setIsSelectingEnd(false); // 기간 선택 완료
+          setLockedCalendar(null);
+          if (mode === 'range') {
+            setLeftMonth(nextFrom);
+            setRightMonth(isSameYearMonth(nextFrom, nextTo) ? getNextMonthDate(nextFrom) : nextTo);
+          }
           onChange?.(nextTo, `${formatDate(nextFrom)} ~ ${formatDate(nextTo)}`);
           setOpen(false);
           setInvalidDate(false);
@@ -448,6 +508,11 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
         setRangeInput({ from: formatDate(nextFrom), to: '' });
         setNumericValue(formatDate(nextFrom).replace(/\D/g, ''));
         setIsSelectingEnd(true); // 종료일 선택 대기 상태로 전환
+        if (mode === 'range' && sourceSide) {
+          setLockedCalendar(sourceSide);
+          if (sourceSide === 'left') setLeftMonth(nextFrom);
+          else setRightMonth(nextFrom);
+        }
         setOpen(true); // 시작일 선택 시 팝오버 닫히지 않도록 확실하게 유지
         onChange?.(nextFrom, formatDate(nextFrom));
         setInvalidDate(false);
@@ -677,7 +742,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
 
     if (numericValue.length === 0) return '';
 
-    if (mode === 'range') {
+    if (isRangeMode) {
       if (numericValue.length <= 4) return numericValue;
       if (numericValue.length <= 6) return `${numericValue.slice(0, 4)}-${numericValue.slice(4)}`;
       if (numericValue.length <= 8)
@@ -717,10 +782,13 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
     const toStr = formatDate(to);
 
     setSelected({ from, to });
+    setLeftMonth(from);
+    setRightMonth(isSameYearMonth(from, to) ? getNextMonthDate(from) : to);
     setRangeInput({ from: fromStr, to: toStr });
     setNumericValue(`${fromStr.replace(/\D/g, '')}${toStr.replace(/\D/g, '')}`);
     setInvalidRange({ from: false, to: false });
     setIsSelectingEnd(false);
+    setLockedCalendar(null);
     onChange?.(to, `${fromStr} ~ ${toStr}`);
     if (autoClose) setOpen(false);
   };
@@ -761,7 +829,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
 
   return (
     <div className="cp-datepicker relative flex gap-1 items-center justify-center ag-custom-component-popup">
-      {mode === 'range' ? (
+      {isRangeMode ? (
         <>
           <input
             id={finalId}
@@ -912,6 +980,96 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
               }}
             />
           ) : mode === 'range' ? (
+            <div className="flex flex-col">
+              <div className="relative flex flex-row items-start">
+                <Calendar
+                  mode={'range'}
+                  selected={rangeSelected}
+                  onSelect={(val, day) => handleSelect(val, day, 'left')}
+                  captionLayout={'dropdown'}
+                  month={leftMonth}
+                  onMonthChange={handleLeftMonthChange}
+                  numberOfMonths={1}
+                  startMonth={minDate}
+                  endMonth={maxDate}
+                  fromDate={minDate}
+                  toDate={maxDate}
+                  disabled={disabledDays}
+                  showOutsideDays={showOutsideDays}
+                  showFooter={false}
+                  className="border-none"
+                  required={true}
+                />
+                <div
+                  aria-hidden="true"
+                  className="self-stretch w-[0.1rem] mt-[4.2rem] bg-[linear-gradient(to_bottom,#fff,#ccc,#fff)] shrink-0"
+                />
+                <Calendar
+                  mode={'range'}
+                  selected={rangeSelected}
+                  onSelect={(val, day) => handleSelect(val, day, 'right')}
+                  captionLayout={'dropdown'}
+                  month={rightMonth}
+                  onMonthChange={handleRightMonthChange}
+                  numberOfMonths={1}
+                  startMonth={minDate}
+                  endMonth={maxDate}
+                  fromDate={minDate}
+                  toDate={maxDate}
+                  disabled={disabledDays}
+                  showOutsideDays={showOutsideDays}
+                  showFooter={false}
+                  className="border-none"
+                  required={true}
+                />
+              </div>
+              <div className="px-4">
+                <div className="pt-2 border-t border-[var(--color-gray-20)] flex items-center justify-end gap-1 pb-4">
+                  <Button
+                    type="button"
+                    variant="contained"
+                    color="coolgray"
+                    size="md"
+                    onClick={() => {
+                      const today = new Date();
+                      if (isSelectingEnd && lockedCalendar === 'left') {
+                        setRightMonth(today);
+                      } else if (isSelectingEnd && lockedCalendar === 'right') {
+                        setLeftMonth(today);
+                      } else {
+                        setLeftMonth(today);
+                        setRightMonth(getNextMonthDate(today));
+                      }
+                    }}
+                    className="min-w-[4.5rem]"
+                  >
+                    오늘
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    color="coolgray"
+                    size="md"
+                    onClick={() => {
+                      const today = new Date();
+                      setSelected(undefined);
+                      setLeftMonth(today);
+                      setRightMonth(getNextMonthDate(today));
+                      setRangeInput({ from: '', to: '' });
+                      setNumericValue('');
+                      setInvalidRange({ from: false, to: false });
+                      setInvalidDate(false);
+                      setIsSelectingEnd(false);
+                      setLockedCalendar(null);
+                      if (onChange) onChange(undefined, '');
+                    }}
+                  >
+                    초기화
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : mode === 'linked-range' ? (
             <Calendar
               mode={'range'}
               defaultMonth={rangeSelected?.from}
@@ -991,7 +1149,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
           )}
         </PopoverContent>
       </Popover>
-      {mode === 'range' && options && (
+      {isRangeMode && options && (
         <div className="flex gap-[0.4rem] items-center shrink-0">
           <Button
             type="button"

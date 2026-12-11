@@ -44,10 +44,13 @@ const [value, setValue] = useState('');
             `}
           >
             <h2>Mode</h2>
-            <p>single, range 모드를 지원합니다. min, max 설정을 통한 날짜 선택 범위 제어도 가능합니다.</p>
+            <p>
+              single, range(독립 2달력), linked-range(연동 2달력) 모드를 지원합니다. min, max 설정을 통한 날짜 선택
+              범위 제어도 가능합니다.
+            </p>
             <Grow
               gap={8}
-              className="p-16 border border-[var(--color-gray-10)] border-dashed bg-[var(--color-gray-0)] rounded-[1rem] w-full"
+              className="p-16 border border-[var(--color-gray-10)] border-dashed bg-[var(--color-gray-0)] rounded-[1rem] w-full flex-wrap"
             >
               <DatePickerInput mode="single" value="2026-03-07" onChange={() => undefined} />
 
@@ -60,6 +63,8 @@ const [value, setValue] = useState('');
               />
 
               <DatePickerInput mode="range" onChange={() => undefined} />
+
+              <DatePickerInput mode="linked-range" onChange={() => undefined} />
 
               <DatePickerInput
                 mode="range"
@@ -173,7 +178,7 @@ const [value, setValue] = useState('');
   argTypes: {
     mode: {
       control: { type: 'select' },
-      options: ['single', 'range'],
+      options: ['single', 'range', 'linked-range'],
       table: { category: '설정 props' },
     },
     size: {
@@ -318,7 +323,7 @@ export const Default: Story = {
 
     const effectiveMode = args.monthOnly ? 'single' : args.mode;
 
-    if (effectiveMode === 'range') {
+    if (effectiveMode === 'range' || effectiveMode === 'linked-range') {
       return (
         <DatePickerInput
           {...args}
@@ -451,4 +456,36 @@ function DeclarativeFocusDocExample() {
 export const FocusWithProp: Story = {
   name: 'isFocused Prop으로 포커스 제어 (State)',
   render: () => <DeclarativeFocusDocExample />,
+};
+
+function LinkedRangeDocExample() {
+  const [rangeValue, setRangeValue] = React.useState<{ from?: string; to?: string }>({
+    from: '',
+    to: '',
+  });
+
+  return (
+    <Gcol gap={3}>
+      <DatePickerInput
+        mode="linked-range"
+        rangeValue={rangeValue}
+        onChange={(_date, formattedValue) => {
+          if (!formattedValue) {
+            setRangeValue({ from: '', to: '' });
+            return;
+          }
+          const [from = '', to = ''] = formattedValue.split('~').map((v) => v.trim());
+          setRangeValue({ from, to });
+        }}
+      />
+      <p className="text-[1.2rem] text-[var(--color-gray-60)]">
+        선택값: {rangeValue.from || '-'} ~ {rangeValue.to || '-'}
+      </p>
+    </Gcol>
+  );
+}
+
+export const LinkedRange: Story = {
+  name: '연동 2달력 기간 선택 (linked-range)',
+  render: () => <LinkedRangeDocExample />,
 };
