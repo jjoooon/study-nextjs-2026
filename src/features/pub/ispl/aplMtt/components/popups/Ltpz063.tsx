@@ -6,11 +6,15 @@
 
 import type {
   CellClassParams,
+  CellClassRules,
   CellEditorSelectorResult,
   ColDef,
   EditableCallbackParams,
+  ICellEditorParams,
+  ICellRendererParams,
   IHeaderParams,
   PostSortRowsParams,
+  ITooltipParams,
 } from 'ag-grid-enterprise';
 import { AgGridReact } from 'ag-grid-react';
 import * as React from 'react';
@@ -38,7 +42,27 @@ import {
 
 import '@/shared/lib/agGridPub';
 
-type LTPZ051Tab = { name: string; value: string; label: string };
+/**
+ * ============================================================================
+ * [LTPZ063 유사계약현황 팝업 - 개발 반영 가이드]
+ * ============================================================================
+ * 1. 행 규칙은 하단 `ROW_CONFIGS` 표 1곳에서 모두 관리합니다.
+ *    (각 행의 정렬, 편집 가능 탭, 단위, 2분할/체크박스/에디터 타입을 한눈에 확인)
+ * 2. 탭 3개(승환계약정보 / 정상계약정보 / 추가계약정보)는 동일한 그리드 구조이며,
+ *    `<AgGridReact key={activeTab} />` 1개로 전환하므로 별도 `colId`가 필요 없습니다.
+ * 3. 주요 커스텀 CSS 클래스 (`src/shared/styles/agGridRe.css`, `globals.css`)
+ *    - `editable-cell`   : 편집 가능 셀 연하늘 배경 (`--color-information-5`)
+ *    - `split-dual-cell` : 2분할 셀(해약환급률/예정이자율) 패딩 0 + flex 100% 채움
+ *    - `truncate-no`     : 말줄임(`...`) 없이 영역 초과 시 깔끔하게 자름 (툴팁과 조합)
+ *    - `ag-border-t`     : 상단 탭과 맞닿는 그리드 상단선 중복 제거
+ *    - `ag-border-r`     : 마지막 컬럼 우측 세로선 강제 표시
+ *    - `inner-scroll`    : `data-row`와 조합해 헤더 sticky + 내부 세로 스크롤 적용
+ * ============================================================================
+ */
+
+type TabKey = 'value1' | 'value2' | 'value3';
+type LTPZ051Tab = { name: string; value: TabKey; label: string };
+
 const DATA_TABS: LTPZ051Tab[] = [
   { name: '승환계약정보 (0건)', value: 'value1', label: '승환계약정보 (0건)' },
   { name: '정상계약정보 (0건)', value: 'value2', label: '정상계약정보 (0건)' },
@@ -87,6 +111,210 @@ export type ExternalContractItem = {
   isSwitch: boolean;
 };
 
+type ContractItem = ExternalContractItem & {
+  name?: string;
+  isOur?: boolean;
+};
+
+type RowFieldKey = keyof Omit<ExternalContractItem, 'id' | 'amount' | 'refundYm' | 'rateYm'>;
+type GridCellValue = string | number | boolean | null | undefined;
+
+type GridRow = {
+  id: number;
+  rowKey: RowFieldKey;
+  type: string;
+  ourInsurance1: string;
+  baseYm?: string;
+  [contractField: string]: GridCellValue;
+};
+
+type RowAlign = 'text' | 'numeric' | 'center';
+type RowCellType = 'normal' | 'dual' | 'checkbox';
+type Tab3EditorType = 'text' | 'select' | 'dateRange' | 'won' | 'payPeriod';
+
+type RowConfig = {
+  id: number;
+  key: RowFieldKey;
+  /** 기본 구분 라벨 (탭별로 다르면 tabLabels에서 덮어씀) */
+  label: string;
+  tabLabels?: Partial<Record<TabKey, string>>;
+  /** 당사신규(좌측 고정) 컬럼 표시값 */
+  ourVal: string;
+  /**
+   * 셀 정렬 규칙:
+   * - `text`    : 표시는 중앙, 인라인 입력은 좌측 (`[&_.ag-input-field-input]:text-left`)
+   * - `numeric` : 숫자 형태면 우측(`text-right`), 문구('적용이율 없음' 등)면 중앙(`text-center`)
+   * - `center`  : 항상 중앙(`text-center`)
+   */
+  align: RowAlign;
+  /** 편집/스타일(`editable-cell text-[#006ff2]`) 허용 범위: 전 탭('all') vs 탭3 전용('value3') */
+  editableScope: 'all' | 'value3';
+  /** 셀 렌더링 방식: 일반('normal') | 2분할('dual') | 체크박스('checkbox') */
+  cellType: RowCellType;
+  /** 표시/저장 시 자동 단위 보정 */
+  unit?: 'won' | 'percent';
+  /** 탭3(추가계약정보) 전용 인라인 에디터 종류 */
+  tab3Editor?: Tab3EditorType;
+  /** 탭3 `select` 에디터 옵션 목록 (지정 시 드롭다운 화살표 아이콘도 함께 노출) */
+  selectOptions?: string[];
+};
+
+/**
+ * ============================================================================
+ * [행별 스타일 / 편집 / 에디터 통합 설정표]
+ * - 기존 10여 개의 한글 문자열 Set/판별 함수를 이 설정표 1곳으로 통합했습니다.
+ * - 행 스타일·편집 조건·에디터 수정 시 이 배열만 변경하면 전 탭에 일괄 반영됩니다.
+ * ============================================================================
+ */
+const ROW_CONFIGS: RowConfig[] = [
+  {
+    id: 1,
+    key: 'company',
+    label: '보험회사명',
+    ourVal: '한화손보',
+    align: 'text',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'select',
+    selectOptions: ['선택', '한화손보', '메리츠화재', '삼성화재', 'KB손보', 'DB손보'],
+  },
+  {
+    id: 2,
+    key: 'productName',
+    label: '상품명',
+    ourVal: '한화 여성간편건강보험 4.0',
+    align: 'text',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'text',
+  },
+  {
+    id: 3,
+    key: 'status',
+    label: '계약상태',
+    tabLabels: { value1: '계약상태(발생일)' },
+    ourVal: '청약중',
+    align: 'center',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'select',
+    selectOptions: ['선택', '계약상태', '정상', '실효', '해지', '철회', '피보험자'],
+  },
+  {
+    id: 4,
+    key: 'insured',
+    label: '피보험자',
+    ourVal: '홍길순',
+    align: 'text',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'select',
+    selectOptions: ['선택', '홍길동', '홍길순'],
+  },
+  {
+    id: 5,
+    key: 'period',
+    label: '보험기간',
+    ourVal: '2024-03-01 ~ 2026-03-31',
+    align: 'center',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'dateRange',
+  },
+  {
+    id: 6,
+    key: 'premium',
+    label: '보험료',
+    ourVal: '165,000원',
+    align: 'numeric',
+    editableScope: 'value3',
+    cellType: 'normal',
+    unit: 'won',
+    tab3Editor: 'won',
+  },
+  {
+    id: 7,
+    key: 'payPeriod',
+    label: '납입주기/기간',
+    ourVal: '월납/10년납',
+    align: 'text',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'payPeriod',
+  },
+  {
+    id: 8,
+    key: 'coverage',
+    label: '주요보장내용/보험가입금액',
+    tabLabels: { value2: '주요보장내용/ 보험가입금액' },
+    ourVal: '질병후유장해 3,000만원 등',
+    align: 'text',
+    editableScope: 'value3',
+    cellType: 'normal',
+    tab3Editor: 'text',
+  },
+  {
+    id: 9,
+    key: 'refund',
+    label: '해약환급률/기준연월',
+    ourVal: '신계약 해당사항 없음',
+    align: 'numeric',
+    editableScope: 'all',
+    cellType: 'dual',
+    unit: 'percent',
+  },
+  {
+    id: 10,
+    key: 'rate',
+    label: '예정이자율 중 공시이율/기준연월',
+    ourVal: '5.99%',
+    align: 'numeric',
+    editableScope: 'all',
+    cellType: 'dual',
+    unit: 'percent',
+  },
+  {
+    id: 11,
+    key: 'purpose',
+    label: '보험목적',
+    ourVal: '장기상해',
+    align: 'text',
+    editableScope: 'all',
+    cellType: 'normal',
+    tab3Editor: 'text',
+  },
+  {
+    id: 12,
+    key: 'exemption',
+    label: '면책사유 및 면책사항',
+    ourVal: '계약자,피보험자,수익자의 고의사고 등',
+    align: 'text',
+    editableScope: 'all',
+    cellType: 'normal',
+    tab3Editor: 'text',
+  },
+  {
+    id: 13,
+    key: 'isSwitch',
+    label: '승환',
+    tabLabels: { value2: '승환예정', value3: '승환(예정)' },
+    ourVal: '',
+    align: 'center',
+    editableScope: 'all',
+    cellType: 'checkbox',
+  },
+];
+
+const ROW_CONFIG_MAP: Record<RowFieldKey, RowConfig> = Object.fromEntries(
+  ROW_CONFIGS.map((config) => [config.key, config])
+) as Record<RowFieldKey, RowConfig>;
+
+const getRowConfig = (row: GridRow | undefined): RowConfig | undefined =>
+  row ? ROW_CONFIG_MAP[row.rowKey] : undefined;
+
+// ============================================================================
+// [퍼블리싱 목업 데이터]
+// ============================================================================
 const INITIAL_SWITCH_CONTRACTS: SwitchContractItem[] = [
   {
     id: 'our_1',
@@ -100,14 +328,14 @@ const INITIAL_SWITCH_CONTRACTS: SwitchContractItem[] = [
     period: '2024-03-01 ~ 2026-03-31',
     premium: '165,000원',
     payPeriod: '월납/10년납',
-    coverage: '질병후유장해 3,000만원 등',
+    coverage: '질병후유장해 3,000만원 질병후유장해 3,000만원 질병후유장해 3,000만원등',
     amount: '3,000만원',
     refund: '55.94',
     refundYm: '2024-03',
     rate: '15.99%',
     rateYm: '2024-06',
     purpose: '장기상해',
-    exemption: '계약자,피보험자,수익자의 고의사고 등',
+    exemption: '계약자,피보험자,수익자의 고의사고 계약자,피보험자,수익자의 고의사고 등',
     isSwitch: true,
   },
   {
@@ -219,6 +447,7 @@ const INITIAL_NORMAL_CONTRACTS: SwitchContractItem[] = [
     isSwitch: false,
   },
 ];
+
 const INITIAL_EXTERNAL_CONTRACTS: ExternalContractItem[] = [
   {
     id: 'ext_1',
@@ -279,81 +508,20 @@ const INITIAL_EXTERNAL_CONTRACTS: ExternalContractItem[] = [
   },
 ];
 
-type AgGridRow = any;
+// ============================================================================
+// [공통 포맷 / 스타일 / 툴팁 유틸]
+// ============================================================================
 
-// ag-Grid 셀에 표시될 수 있는 데이터 타입
-type GridCellValue = string | number | boolean | null | undefined;
-
-// 체크박스 렌더러에 전달되는 파라미터
-type CheckboxRendererParams<TData> = {
-  data: TData | undefined;
-  value: GridCellValue;
-  colDef: ColDef<TData>;
-  node?: any;
-  api?: any;
-  [key: string]: any;
-};
-
-// 셀 에디터 props
-type WonUnitCellEditorProps = {
-  value?: GridCellValue;
-  onValueChange?: (value: string) => void;
-  stopEditing?: () => void;
-  [key: string]: any;
-};
-
-// 행 타입별 편집/표시 규칙
-const TYPE3_NUMBER_FORMAT_TYPES = new Set(['보험료', '해약환급률/기준연월']);
-const TYPE3_EDITABLE_TEXT_TYPES = new Set([
-  '상품명',
-  '계약상태',
-  '피보험자',
-  '납입주기/기간',
-  '주요보장내용/보험가입금액',
-  '예정이자율 중 공시이율/기준연월',
-  '보험목적',
-  '면책사유 및 면책사항',
-]);
-const EDITABLE_TARGET_TYPES = new Set([
-  '해약환급률/기준연월',
-  '예정이자율 중 공시이율/기준연월',
-  '보험목적',
-  '면책사유 및 면책사항',
-]);
-const LEFT_ALIGN_TARGET_TYPES = new Set(['보험료', '해약환급률/기준연월', '예정이자율 중 공시이율/기준연월']);
-
-const formatNumberWithComma = (str: string) => {
+/** 천단위 콤마(,) 포맷 */
+const formatNumberWithComma = (str: string): string => {
   const rawNum = str.replace(/[^0-9.-]/g, '');
-  if (!rawNum || isNaN(Number(rawNum))) return str;
+  if (!rawNum || Number.isNaN(Number(rawNum))) return str;
   const parts = rawNum.split('.');
   parts[0] = Number(parts[0]).toLocaleString();
   return parts.join('.');
 };
 
-// 공통: 행의 구분(type) 값 기반 판별 함수
-const getTypeLabel = (row: { type: string | number } | undefined) => (row ? String(row.type) : '');
-const SWITCHOVER_TYPES = new Set(['승환', '승환예정', '승환(예정)']);
-const isSwitchoverRow = (row: { type: string | number } | undefined) => SWITCHOVER_TYPES.has(getTypeLabel(row));
-const isLeftAlignTargetRow = (row: { type: string | number } | undefined) =>
-  LEFT_ALIGN_TARGET_TYPES.has(getTypeLabel(row));
-const CENTER_TRUNCATE_TARGET_TYPES = new Set([
-  '보험회사명',
-  '상품명',
-  '피보험자',
-  '납입주기/기간',
-  '주요보장내용/보험가입금액',
-  '주요보장내용/ 보험가입금액',
-  '보험목적',
-  '면책사유 및 면책사항',
-]);
-const isCenterTruncateTargetRow = (row: { type: string | number } | undefined) =>
-  CENTER_TRUNCATE_TARGET_TYPES.has(getTypeLabel(row));
-
-const isMainRefundRow = (row: { type: string | number } | undefined) => getTypeLabel(row).includes('해약환급률');
-const isMainInterestRateRow = (row: { type: string | number } | undefined) =>
-  getTypeLabel(row).includes('예정이자율') || getTypeLabel(row).includes('공시이율');
-
-// 숫자(콤마/소수점/부호) 또는 숫자+단위(%, 원) 형태인지 판별
+/** 숫자(콤마/소수점/부호) 또는 숫자+단위(%, 원) 형태인지 판별 -> 우측 정렬 및 `%` 부착 기준 */
 const isNumericDisplayValue = (value: GridCellValue): boolean => {
   if (typeof value === 'number') return true;
   if (typeof value !== 'string') return false;
@@ -362,41 +530,85 @@ const isNumericDisplayValue = (value: GridCellValue): boolean => {
   return /^-?[\d,]+(\.\d+)?\s*(%|원)?$/.test(trimmed);
 };
 
-// 중앙 정렬에 말줄임 시 뒤만 잘리도록 처리할 행(상품명, 회사명, 피보험자, 납입주기/기간, 보험목적, 면책사유 등)
-const getValueCellClass = <TData extends { type: string | number }>(params: CellClassParams<TData>) => {
-  if (isCenterTruncateTargetRow(params.data)) {
-    return 'flex items-center text-center [&_.ag-input-field-input]:text-left bg-[var(--color-warning-5)]! truncate-no';
+/** 표시/저장 시 단위 문자열(`%`, `원`) 및 콤마 보정 (숫자가 아닌 문구에는 `%`를 붙이지 않음) */
+const formatValueWithUnit = (row: GridRow | undefined, value: GridCellValue): GridCellValue => {
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  if (!trimmed) return value;
+
+  const unit = getRowConfig(row)?.unit;
+  if (unit === 'percent') {
+    if (!isNumericDisplayValue(trimmed)) return trimmed;
+    return trimmed.endsWith('%') ? trimmed : `${trimmed}%`;
   }
-  return isLeftAlignTargetRow(params.data) && isNumericDisplayValue(params.value)
-    ? 'text-right [&_.ag-input-field-input]:text-right bg-[var(--color-warning-5)]! truncate-no'
-    : 'text-center [&_.ag-input-field-input]:text-center bg-[var(--color-warning-5)]! truncate-no';
+  if (unit === 'won') {
+    return `${formatNumberWithComma(trimmed.replace(/원/g, '').trim())}원`;
+  }
+  return value;
 };
 
-const getSelectableValueCellClass = <TData extends { type: string | number }>(params: CellClassParams<TData>) => {
-  if (params.data && (isMainRefundRow(params.data) || isMainInterestRateRow(params.data))) {
-    return 'split-dual-cell';
-  }
-  if (isCenterTruncateTargetRow(params.data)) {
-    return 'text-center [&_.ag-input-field-input]:text-left truncate-no';
-  }
-  return isLeftAlignTargetRow(params.data) && isNumericDisplayValue(params.value)
-    ? 'text-right [&_.ag-input-field-input]:text-right truncate-no'
-    : 'text-center [&_.ag-input-field-input]:text-center truncate-no';
+/** 현재 탭에서 편집/파란강조 대상 행인지 확인 */
+const isEditableInTab = (row: GridRow | undefined, tab: TabKey): boolean => {
+  const config = getRowConfig(row);
+  if (!config) return false;
+  return config.editableScope === 'all' || tab === 'value3';
 };
 
-function escapeSelectorAttr(value: string): string {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
-    return CSS.escape(value);
-  }
-  return value.replace(/["\\]/g, '\\$&');
-}
+/** 2분할 셀 우측 기준연월(YYYY-MM) 저장 필드명 (`ext_1` -> `ext_1BaseYm`) */
+const getBaseYmField = (field: string | undefined): string => (field ? `${field}BaseYm` : 'baseYm');
 
-/**
- * 셀 텍스트가 실제로 가로 너비를 초과하여 말줄임(...)된 경우에만 툴팁을 표시하는 헬퍼
- * - 셀이 온전히 보일 때는 빈 문자열("")을 반환하여 AG Grid 툴팁을 숨깁니다.
- */
-const getTruncatedTooltipValue = (field: string) => {
-  return (params: { data?: any; value?: unknown; valueFormatted?: string | null; node?: any; column?: any }) => {
+/** 행 정렬(`align`) + 값(숫자/문구)에 따른 공통 정렬·말줄임 클래스 반환 */
+const getAlignmentClass = (row: GridRow | undefined, value: GridCellValue, isOurNew: boolean): string => {
+  const align = getRowConfig(row)?.align ?? 'center';
+  const bgClass = isOurNew ? ' bg-[var(--color-warning-5)]!' : '';
+
+  if (align === 'text') {
+    const flexPrefix = isOurNew ? 'flex items-center ' : '';
+    return `${flexPrefix}text-center [&_.ag-input-field-input]:text-left${bgClass} truncate-no`;
+  }
+  if (align === 'numeric' && isNumericDisplayValue(value)) {
+    return `text-right [&_.ag-input-field-input]:text-right${bgClass} truncate-no`;
+  }
+  return `text-center [&_.ag-input-field-input]:text-center${bgClass} truncate-no`;
+};
+
+/** [당사신규 컬럼 전용] 좌측 고정 강조(연노랑 배경) 셀 클래스 */
+const getOurNewCellClass = (params: CellClassParams<GridRow>): string =>
+  getAlignmentClass(params.data, params.value as GridCellValue, true);
+
+/** [당사기존 / 타사기존 컬럼 전용] 탭별 편집 가능 스타일(`editable-cell text-[#006ff2]`) + 2분할(`split-dual-cell`) 분기 */
+const getCompareCellClass =
+  (tab: TabKey) =>
+  (params: CellClassParams<GridRow>): string => {
+    const row = params.data;
+    if (!row) return '';
+
+    const config = getRowConfig(row);
+    const editable = isEditableInTab(row, tab);
+
+    if (config?.cellType === 'dual') {
+      return editable ? 'split-dual-cell editable-cell text-[#006ff2]' : 'split-dual-cell';
+    }
+
+    const baseClass = getAlignmentClass(row, params.value as GridCellValue, false);
+    return editable ? `${baseClass} editable-cell text-[#006ff2]` : baseClass;
+  };
+
+/** 2분할 행(해약환급률/예정이자율) 추가 클래스 규칙 */
+const DUAL_CELL_CLASS_RULES: CellClassRules<GridRow> = {
+  'px-2 text-left': ({ data }) => getRowConfig(data)?.cellType === 'dual',
+};
+
+/** 구분 컬럼 공통 스타일 (연회색 배경 + 굵은 좌측 정렬 + 긴 항목명 줄바꿈) */
+const TYPE_COLUMN_CLASS = 'text-left font-bold bg-[var(--color-gray-5)]! leading-[1.1]! py-1 break-keep pl-[1.2rem]!';
+
+const escapeSelectorAttr = (value: string): string =>
+  typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&');
+
+/** 셀 텍스트가 실제 너비를 초과(`scrollWidth > clientWidth`)해 잘린 경우에만 툴팁 반환 */
+const getTruncatedTooltipValue =
+  (field: string) =>
+  (params: ITooltipParams<GridRow>): string => {
     const rawValue = params.data?.[field] ?? params.valueFormatted ?? params.value ?? '';
     const text = String(rawValue).trim();
     if (!text) return '';
@@ -404,24 +616,23 @@ const getTruncatedTooltipValue = (field: string) => {
     if (typeof document !== 'undefined') {
       const rowId = params.node?.id;
       const rowIndex = params.node?.rowIndex;
-      const colId = params.column?.getColId() ?? field;
+      const colId = params.column && 'getColId' in params.column ? params.column.getColId() : field;
 
       let cellEl: HTMLElement | null = null;
       if (rowId) {
-        cellEl = document.querySelector(
+        cellEl = document.querySelector<HTMLElement>(
           `.ag-row[row-id="${escapeSelectorAttr(String(rowId))}"] .ag-cell[col-id="${escapeSelectorAttr(String(colId))}"]`
-        ) as HTMLElement | null;
+        );
       }
       if (!cellEl && rowIndex !== undefined && rowIndex !== null) {
-        cellEl = document.querySelector(
+        cellEl = document.querySelector<HTMLElement>(
           `.ag-row[row-index="${escapeSelectorAttr(String(rowIndex))}"] .ag-cell[col-id="${escapeSelectorAttr(String(colId))}"]`
-        ) as HTMLElement | null;
+        );
       }
 
       if (cellEl) {
-        const targetEl = (cellEl.querySelector('.ag-cell-value') as HTMLElement | null) ?? cellEl;
-        const isTruncated = targetEl.scrollWidth > targetEl.clientWidth + 1;
-        if (!isTruncated) {
+        const targetEl = cellEl.querySelector<HTMLElement>('.ag-cell-value') ?? cellEl;
+        if (targetEl.scrollWidth <= targetEl.clientWidth + 1) {
           return '';
         }
       }
@@ -429,55 +640,50 @@ const getTruncatedTooltipValue = (field: string) => {
 
     return text;
   };
+
+/** 정렬 시에도 최하단 승환 체크박스 행(`isSwitch`) 위치 고정 */
+const keepSwitchoverRowAtBottom = (params: PostSortRowsParams<GridRow>): void => {
+  const switchRowIndex = params.nodes.findIndex((node) => node.data?.rowKey === 'isSwitch');
+  if (switchRowIndex > -1) {
+    const [switchRow] = params.nodes.splice(switchRowIndex, 1);
+    params.nodes.push(switchRow);
+  }
 };
 
-const isType3CompanyRow = (row: AgGridRow | undefined) => row?.type === '보험회사명';
-const isType3StatusRow = (row: AgGridRow | undefined) => row?.type === '계약상태';
-const isType3InsuredRow = (row: AgGridRow | undefined) => row?.type === '피보험자';
-const isType3DateRow = (row: AgGridRow | undefined) => row?.type === '보험기간';
-const isType3PremiumRow = (row: AgGridRow | undefined) => row?.type === '보험료';
-const isType3PayPeriodRow = (row: AgGridRow | undefined) => row?.type === '납입주기/기간';
-const getBaseYmField = (colId: string | undefined) => {
-  if (!colId) return 'baseYm';
-  return `${colId}BaseYm`;
-};
-const isType3NumberFormatRow = (row: AgGridRow | undefined) => TYPE3_NUMBER_FORMAT_TYPES.has(getTypeLabel(row));
-const isType3EditableTextRow = (row: AgGridRow | undefined) => TYPE3_EDITABLE_TEXT_TYPES.has(getTypeLabel(row));
-const isType3EditableRow = (row: AgGridRow | undefined) =>
-  !!row &&
-  !isSwitchoverRow(row) &&
-  (isType3CompanyRow(row) || isType3DateRow(row) || isType3NumberFormatRow(row) || isType3EditableTextRow(row));
+/** 탭별 계약 배열 -> 전치(행=항목, 열=계약) 그리드 rowData 생성 */
+const buildRowData = (tab: TabKey, contracts: ContractItem[]): GridRow[] =>
+  ROW_CONFIGS.map((config) => {
+    const row: GridRow = {
+      id: config.id,
+      rowKey: config.key,
+      type: config.tabLabels?.[tab] ?? config.label,
+      ourInsurance1: config.ourVal,
+    };
 
-// 저장 직전 단위 문자열 및 천단위 콤마(,) 자동 보정 (원, %, 만원)
-const getValueWithUnit = (row: { type: string | number } | undefined, value: GridCellValue): GridCellValue => {
-  if (typeof value !== 'string') {
-    return value;
-  }
+    contracts.forEach((contract) => {
+      row[contract.id] = contract[config.key];
+      if (config.key === 'refund') {
+        row[getBaseYmField(contract.id)] = contract.refundYm;
+      } else if (config.key === 'rate') {
+        row[getBaseYmField(contract.id)] = contract.rateYm;
+      }
+    });
 
-  const trimmed = value.trim();
+    return row;
+  });
 
-  if (trimmed.length === 0) {
-    return value;
-  }
+// ============================================================================
+// [커스텀 셀 에디터 & 렌더러]
+// ============================================================================
 
-  if (getTypeLabel(row) === '해약환급률/기준연월' || getTypeLabel(row) === '예정이자율 중 공시이율/기준연월') {
-    if (!isNumericDisplayValue(trimmed)) {
-      return trimmed;
-    }
-    return trimmed.endsWith('%') ? trimmed : `${trimmed}%`;
-  }
-
-  if (row && getTypeLabel(row) === '보험료') {
-    const numOnly = trimmed.replace(/원/g, '').trim();
-    const formattedNum = formatNumberWithComma(numOnly);
-    return `${formattedNum}원`;
-  }
-
-  return value;
+type SimpleCellEditorProps = {
+  value?: GridCellValue;
+  onValueChange?: (value: string) => void;
+  stopEditing?: () => void;
 };
 
-// 단위(원) 고정 입력 에디터
-const WonUnitCellEditor = (props: WonUnitCellEditorProps) => {
+/** [탭3 보험료 행 전용] '원' 단위 고정 + 천단위 콤마 입력 에디터 */
+const WonUnitCellEditor = (props: SimpleCellEditorProps) => {
   const editorValue = props.value == null ? '' : formatNumberWithComma(String(props.value).replace(/원/g, '').trim());
 
   return (
@@ -497,13 +703,12 @@ const WonUnitCellEditor = (props: WonUnitCellEditorProps) => {
   );
 };
 
-// 납입주기/기간 전용 입력 에디터 (기본 value에 '/' 포함)
-const PayPeriodCellEditor = (props: WonUnitCellEditorProps) => {
+/** [탭3 납입주기/기간 행 전용] '/' 구분자 기본 포함 입력 에디터 */
+const PayPeriodCellEditor = (props: SimpleCellEditorProps) => {
   const initialVal = React.useMemo(() => {
     const raw = props.value == null ? '' : String(props.value).trim();
     if (!raw) return ' / ';
-    if (!raw.includes('/')) return `${raw} / `;
-    return raw;
+    return raw.includes('/') ? raw : `${raw} / `;
   }, [props.value]);
 
   const [editorValue, setEditorValue] = React.useState(initialVal);
@@ -525,137 +730,142 @@ const PayPeriodCellEditor = (props: WonUnitCellEditorProps) => {
   );
 };
 
-// 2분할 해약환급률/예정이율 전용 셀 렌더러
-const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
+/** [탭3 보험기간 행 전용] 가운데 정렬 기간 선택(range) DatePicker 에디터 */
+const RangeDatePickerCellEditor = (props: ICellEditorParams<GridRow> & { mode?: 'single' | 'range' }) => {
+  const isRange = props.mode === 'range' || props.colDef?.cellEditorParams?.mode === 'range';
+  const mergedProps: ICellEditorParams<GridRow> = {
+    ...props,
+    colDef: {
+      ...props.colDef,
+      cellEditorParams: {
+        ...props.colDef?.cellEditorParams,
+        mode: isRange ? 'range' : 'single',
+      },
+    },
+  };
+
+  return (
+    <div className="flex w-full h-full items-center justify-center mx-auto [&_.cp-datepicker]:mx-auto [&_.cp-datepicker]:justify-center">
+      <DatePickerCellEditor {...mergedProps} />
+    </div>
+  );
+};
+
+/** [탭3 전용] `ROW_CONFIGS` 기반 행별 에디터 분기 (`cellEditorSelector`) */
+const getTab3CellEditorSelector = (params: EditableCallbackParams<GridRow>): CellEditorSelectorResult | undefined => {
+  const config = getRowConfig(params.data);
+  if (!config?.tab3Editor) return undefined;
+
+  switch (config.tab3Editor) {
+    case 'select':
+      return { component: 'agSelectCellEditor', params: { values: config.selectOptions ?? [] } };
+    case 'dateRange':
+      return { component: RangeDatePickerCellEditor, params: { mode: 'range' } };
+    case 'won':
+      return { component: WonUnitCellEditor };
+    case 'payPeriod':
+      return { component: PayPeriodCellEditor };
+    default:
+      return undefined;
+  }
+};
+
+const POPOVER_SELECTORS =
+  '.rdp, .cp-datepicker, [data-radix-popper-content-wrapper], [data-radix-portal], option, select, [data-slot="popover-content"]';
+
+/**
+ * [전 탭 해약환급률 / 예정이자율 행 전용] 2분할 셀 렌더러
+ * - 좌측(1fr): 비율(%) — 숫자면 우측정렬 + `%` 표시, 문구('적용이율 없음' 등)면 중앙정렬 + `%` 숨김
+ * - 중앙(auto): 1px 세로 구분선 (`--color-gray-10`)
+ * - 우측(1fr): 기준연월(`YYYY-MM`) — 클릭 시 `monthOnly` DatePicker 표시
+ */
+const DualSplitCellRenderer = (params: ICellRendererParams<GridRow>) => {
   const fieldKey = params.colDef?.field;
   const cellId = `${params.node?.id ?? ''}_${fieldKey ?? ''}`;
   const baseYmKey = getBaseYmField(fieldKey);
 
-  const isRefund = isMainRefundRow(params.data);
-  const isRate = isMainInterestRateRow(params.data);
-  const unitSymbol = isRefund || isRate ? '%' : '';
+  const isPercentRow = getRowConfig(params.data)?.unit === 'percent';
+  const unitSymbol = isPercentRow ? '%' : '';
 
   const rawValue = params.value == null ? '' : String(params.value);
-  const leftContent = getValueWithUnit(params.data, params.value);
+  const leftContent = formatValueWithUnit(params.data, params.value as GridCellValue);
   const isLeftNumeric = isNumericDisplayValue(leftContent);
-  const dateValue = params.data?.[baseYmKey] ?? params.data?.baseYm ?? '';
-  const rightContent = dateValue;
+  const dateValue = String(params.data?.[baseYmKey] ?? params.data?.baseYm ?? '');
 
   const [isEditingLeft, setIsEditingLeft] = React.useState(false);
   const [isEditingRight, setIsEditingRight] = React.useState(false);
   const [editorValue, setEditorValue] = React.useState('');
-
   const containerRef = React.useRef<HTMLDivElement>(null);
 
+  const handleSaveLeft = React.useCallback(
+    (val: string) => {
+      setIsEditingLeft(false);
+      let finalVal = val.trim();
+      if (finalVal.length > 0 && isPercentRow && isNumericDisplayValue(finalVal)) {
+        finalVal = finalVal.endsWith('%') ? finalVal : `${finalVal}%`;
+      }
+      if (params.node && params.data && fieldKey) {
+        params.node.setData({ ...params.data, [fieldKey]: finalVal });
+      }
+    },
+    [fieldKey, isPercentRow, params.data, params.node]
+  );
+
+  // 다른 2분할 셀 클릭 시 현재 열린 입력/달력 닫기
   React.useEffect(() => {
-    const handleCloseAll = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail !== cellId) {
+    const handleCloseAll = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== cellId) {
         setIsEditingLeft(false);
         setIsEditingRight(false);
       }
     };
     window.addEventListener('close-all-split-cells', handleCloseAll);
-    return () => {
-      window.removeEventListener('close-all-split-cells', handleCloseAll);
-    };
+    return () => window.removeEventListener('close-all-split-cells', handleCloseAll);
   }, [cellId]);
 
+  // 셀 외부 클릭 시 자동 저장/닫기 (DatePicker 팝오버 내부 클릭은 제외)
   React.useEffect(() => {
     if (!isEditingLeft && !isEditingRight) return;
 
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       const target = event.target as Node | null;
-      if (!containerRef.current || containerRef.current.contains(target)) {
-        return;
-      }
+      if (!containerRef.current || containerRef.current.contains(target)) return;
+      if (target instanceof Element && target.closest(POPOVER_SELECTORS)) return;
 
-      if (target instanceof Element) {
-        const isInsidePopover =
-          target.closest('.rdp') ||
-          target.closest('.cp-datepicker') ||
-          target.closest('[data-radix-popper-content-wrapper]') ||
-          target.closest('[data-radix-portal]') ||
-          target.closest('option') ||
-          target.closest('select') ||
-          target.closest('[data-slot="popover-content"]');
-
-        if (isInsidePopover) {
-          return;
-        }
-      }
-
-      if (isEditingLeft) {
-        handleSaveLeft(editorValue);
-      }
-      if (isEditingRight) {
-        setIsEditingRight(false);
-      }
+      if (isEditingLeft) handleSaveLeft(editorValue);
+      if (isEditingRight) setIsEditingRight(false);
     };
 
     document.addEventListener('pointerdown', handleClickOutside, true);
-    return () => {
-      document.removeEventListener('pointerdown', handleClickOutside, true);
-    };
-  }, [isEditingLeft, isEditingRight, editorValue]);
+    return () => document.removeEventListener('pointerdown', handleClickOutside, true);
+  }, [editorValue, handleSaveLeft, isEditingLeft, isEditingRight]);
 
   const handleStartLeftEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
     window.dispatchEvent(new CustomEvent('close-all-split-cells', { detail: cellId }));
-    let initVal = rawValue;
-    if (isRefund || isRate) {
-      initVal = initVal.replace(/%/g, '').trim();
-    }
-    setEditorValue(initVal);
+    setEditorValue(isPercentRow ? rawValue.replace(/%/g, '').trim() : rawValue);
     setIsEditingLeft(true);
   };
 
-  const handleSaveLeft = (val: string) => {
-    setIsEditingLeft(false);
-    let finalVal = val.trim();
-    if (finalVal.length > 0 && (isRefund || isRate) && isNumericDisplayValue(finalVal)) {
-      finalVal = finalVal.endsWith('%') ? finalVal : `${finalVal}%`;
-    }
-    if (params.node && params.data && fieldKey) {
-      params.node.setData({
-        ...params.data,
-        [fieldKey]: finalVal,
-      });
-    }
-  };
-
-  const handleDateChange = (val1: any, val2?: string) => {
+  const handleDateChange = (val1: string | number | Date | undefined, val2?: string) => {
     let raw = '';
     if (typeof val1 === 'string') {
       raw = val1;
     } else if (typeof val2 === 'string') {
       raw = val2;
     } else if (typeof val1 === 'number') {
-      const currentVal = params.data?.[baseYmKey] ?? params.data?.baseYm ?? '';
-      const year = currentVal ? String(currentVal).slice(0, 4) : String(new Date().getFullYear());
-      const m = String(val1).padStart(2, '0');
-      raw = `${year}-${m}`;
-    } else if (val1 && typeof val1 === 'object' && 'getFullYear' in val1) {
-      const y = val1.getFullYear();
-      const m = String(val1.getMonth() + 1).padStart(2, '0');
-      raw = `${y}-${m}`;
+      const year = dateValue ? dateValue.slice(0, 4) : String(new Date().getFullYear());
+      raw = `${year}-${String(val1).padStart(2, '0')}`;
+    } else if (val1 instanceof Date) {
+      raw = `${val1.getFullYear()}-${String(val1.getMonth() + 1).padStart(2, '0')}`;
     }
 
     if (params.node && params.data && raw) {
       const ymOnly = raw.replace(/[^0-9-]/g, '').slice(0, 7);
-      const nextData = {
-        ...params.data,
-        baseYm: ymOnly,
-        [baseYmKey]: ymOnly,
-      };
-      params.node.setData(nextData);
+      params.node.setData({ ...params.data, baseYm: ymOnly, [baseYmKey]: ymOnly });
       params.api?.refreshCells({ rowNodes: [params.node], force: true });
     }
     setIsEditingRight(false);
-  };
-
-  const handleLeftBlur = () => {
-    handleSaveLeft(editorValue);
   };
 
   const isEditorNumeric = editorValue.trim().length === 0 || isNumericDisplayValue(editorValue);
@@ -663,20 +873,16 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
   return (
     <div ref={containerRef} className="w-full flex h-full items-center">
       <Grid className="w-full grid-cols-[1fr_auto_1fr] h-full">
+        {/* 좌측: 비율(%) 영역 */}
         {isEditingLeft ? (
           <Grow placement={isEditorNumeric ? 'ec' : 'cc'} className={isEditorNumeric ? 'w-full pr-1' : 'w-full px-1'}>
             <input
               className={`ag-input-field-input ag-text-field-input min-w-0 flex-1 ${isEditorNumeric ? 'text-right!' : 'text-center!'} outline-none focus:border-primary-500 border border-gray-300 rounded px-1 text-xs`}
               value={editorValue}
-              onChange={(event) => {
-                const val = event.target.value.replace(/%/g, '');
-                setEditorValue(val);
-              }}
-              onBlur={handleLeftBlur}
+              onChange={(event) => setEditorValue(event.target.value.replace(/%/g, ''))}
+              onBlur={() => handleSaveLeft(editorValue)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleSaveLeft(editorValue);
-                }
+                if (e.key === 'Enter') handleSaveLeft(editorValue);
               }}
               autoFocus
             />
@@ -691,18 +897,16 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
             {leftContent || '\u00A0'}
           </Grow>
         )}
-        <div className="w-[1px] h-full bg-[var(--color-gray-10)]"></div>
+        {/* 중앙 1px 세로 구분선 */}
+        <div className="w-[1px] h-full bg-[var(--color-gray-10)]" />
+        {/* 우측: 기준연월(YYYY-MM) 영역 */}
         {isEditingRight ? (
           <Grow className="">
             <div className="">
               <DatePickerInput
                 value={dateValue}
-                onChange={(date, formatted) => {
-                  handleDateChange(formatted || date);
-                }}
-                onMonthSelect={(m) => {
-                  handleDateChange(m);
-                }}
+                onChange={(date, formatted) => handleDateChange(formatted || date)}
+                onMonthSelect={(month) => handleDateChange(month)}
                 monthOnly={true}
                 width="full"
               />
@@ -717,7 +921,7 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
               setIsEditingRight(true);
             }}
           >
-            {rightContent || '\u00A0'}
+            {dateValue || '\u00A0'}
           </Grow>
         )}
       </Grid>
@@ -725,27 +929,66 @@ const DualSplitCellRenderer = (params: CheckboxRendererParams<any>) => {
   );
 };
 
-// 승환(예정) 행 정렬 고정 (가장 하단에 위치)
-const keepSwitchoverRowAtBottom = (params: PostSortRowsParams<AgGridRow>) => {
-  const switchRowIndex = params.nodes.findIndex((node) => node.data && isSwitchoverRow(node.data));
-  if (switchRowIndex > -1) {
-    const [switchRow] = params.nodes.splice(switchRowIndex, 1);
-    params.nodes.push(switchRow);
-  }
-};
+const selectIconCellRenderer = createExpiryCellRenderer<GridRow>('center');
 
+/**
+ * [전 탭 비교 컬럼 통합 셀 렌더러]
+ * - `dual` 행     -> `DualSplitCellRenderer` (좌: 비율% | 우: 기준연월)
+ * - `checkbox` 행 -> `Checkbox` (승환/승환예정/승환(예정))
+ * - 탭3 `select` 행 -> 드롭다운 화살표 아이콘(`createExpiryCellRenderer`)
+ * - 그 외 일반 행 -> 단위 보정 텍스트(`formatValueWithUnit`)
+ */
+const createCompareCellRenderer =
+  (tab: TabKey, onToggleSwitch: (contractId: string, checked: boolean) => void) =>
+  (params: ICellRendererParams<GridRow>) => {
+    const config = getRowConfig(params.data);
+    if (!config) return formatValueWithUnit(params.data, params.value as GridCellValue);
+
+    if (config.cellType === 'dual') {
+      return <DualSplitCellRenderer {...params} />;
+    }
+
+    if (config.cellType === 'checkbox') {
+      const fieldKey = params.colDef?.field;
+      return (
+        <Grow placement={'cc'}>
+          <Checkbox
+            checked={Boolean(params.value)}
+            onCheckedChange={(checked) => {
+              if (!fieldKey || !params.data) return;
+              const nextChecked = checked === true;
+              params.node?.setData({ ...params.data, [fieldKey]: nextChecked });
+              onToggleSwitch(fieldKey, nextChecked);
+            }}
+            aria-label="승환(예정) 선택"
+          />
+        </Grow>
+      );
+    }
+
+    if (tab === 'value3' && config.tab3Editor === 'select') {
+      return selectIconCellRenderer(params);
+    }
+
+    return formatValueWithUnit(params.data, params.value as GridCellValue);
+  };
+
+// ============================================================================
+// [메인 팝업 컴포넌트]
+// ============================================================================
 export const Ltpz063 = () => {
   const { tabs, active, setActive } = useTabs(DATA_TABS);
+  const activeTab: TabKey = active === 'value2' || active === 'value3' ? active : 'value1';
+
   const [switchContracts, setSwitchContracts] = React.useState<SwitchContractItem[]>(INITIAL_SWITCH_CONTRACTS);
   const [normalContracts, setNormalContracts] = React.useState<SwitchContractItem[]>(INITIAL_NORMAL_CONTRACTS);
   const [externalContracts, setExternalContracts] = React.useState<ExternalContractItem[]>(INITIAL_EXTERNAL_CONTRACTS);
   const { attributeColumnWidth } = useDynamicColumnWidths();
 
-  // 타사계약 추가 핸들러 (추가계약정보 탭)
+  // 탭3 타사계약 추가/삭제 핸들러
   const handleAddExternalContract = React.useCallback(() => {
-    const newId = `ext_${Date.now()}`;
     const newContract: ExternalContractItem = {
-      id: newId,
+      id: `ext_${Date.now()}`,
       company: '선택',
       productName: '',
       status: '선택',
@@ -766,128 +1009,27 @@ export const Ltpz063 = () => {
     setExternalContracts((prev) => [...prev, newContract]);
   }, []);
 
-  // 타사계약 삭제 핸들러 (추가계약정보 탭)
   const handleDeleteExternalContract = React.useCallback((targetId: string) => {
     setExternalContracts((prev) => prev.filter((item) => item.id !== targetId));
   }, []);
 
-  // Ltpz063 팝업 전용 가운데 정렬 DatePicker 에디터
-  const Ltpz063DatePickerCellEditor = (props: any) => {
-    const isRange = props.mode === 'range' || props.colDef?.cellEditorParams?.mode === 'range';
-    const mergedProps = {
-      ...props,
-      mode: isRange ? ('range' as const) : props.mode,
-      colDef: {
-        ...props.colDef,
-        cellEditorParams: {
-          ...props.colDef?.cellEditorParams,
-          mode: isRange ? 'range' : 'single',
-        },
-      },
-    };
-    return (
-      <div className="flex w-full h-full items-center justify-center mx-auto [&_.cp-datepicker]:mx-auto [&_.cp-datepicker]:justify-center">
-        <DatePickerCellEditor {...mergedProps} />
-      </div>
-    );
-  };
+  // 현재 탭의 승환 체크박스 상태 동기화
+  const handleToggleSwitch = React.useCallback(
+    (contractId: string, checked: boolean) => {
+      const update = <T extends { id: string; isSwitch: boolean }>(prev: T[]) =>
+        prev.map((item) => (item.id === contractId ? { ...item, isSwitch: checked } : item));
 
-  // 행 타입이 편집 가능 대상 타입인지 확인 (해약환급률, 예정이율, 보험목적, 면책사유)
-  const isEditableTargetRow = (fieldName: string | number) => EDITABLE_TARGET_TYPES.has(String(fieldName));
+      if (activeTab === 'value1') setSwitchContracts(update);
+      else if (activeTab === 'value2') setNormalContracts(update);
+      else setExternalContracts(update);
+    },
+    [activeTab]
+  );
 
-  // ag-Grid 셀 스타일 규칙: 2분할 행에 '!p-0' 패딩 제거 적용
-  const externalInsuranceCellClassRules = {
-    'px-2 text-left': ({ data }: { data: AgGridRow | undefined }) =>
-      data ? isMainRefundRow(data) || isMainInterestRateRow(data) : false,
-  };
-
-  // value1 / value2 탭용 셀 클래스 규칙 (수정 가능한 셀만 editable-cell 및 text-[#006ff2] 부여)
-  const getSwitchExternalCellClass = <TData extends { type: string | number }>(params: CellClassParams<TData>) => {
-    if (!params.data) {
-      return '';
-    }
-
-    if (isMainRefundRow(params.data) || isMainInterestRateRow(params.data)) {
-      return 'split-dual-cell editable-cell text-[#006ff2]';
-    }
-    if (isEditableTargetRow(params.data.type) || isSwitchoverRow(params.data)) {
-      return `${getSelectableValueCellClass(params)} editable-cell text-[#006ff2]`;
-    }
-
-    return getSelectableValueCellClass(params);
-  };
-
-  // value3 탭용 셀 클래스 규칙 (수정 가능한 셀만 editable-cell 및 text-[#006ff2] 부여)
-  const getThirdExternalCellClass = <TData extends { type: string | number }>(params: CellClassParams<TData>) => {
-    if (!params.data) {
-      return '';
-    }
-
-    if (isMainRefundRow(params.data) || isMainInterestRateRow(params.data)) {
-      return 'split-dual-cell editable-cell text-[#006ff2]';
-    }
-    if (isType3EditableRow(params.data) || isSwitchoverRow(params.data)) {
-      return `${getSelectableValueCellClass(params)} editable-cell text-[#006ff2]`;
-    }
-
-    return getSelectableValueCellClass(params);
-  };
-
-  // 체크박스 셀 렌더러 생성 함수
-  const createCheckboxCellRenderer = (
-    setContractState: React.Dispatch<React.SetStateAction<any[]>>,
-    enableSelectIcon: boolean = false
-  ) => {
-    return (params: CheckboxRendererParams<any>) => {
-      if (!isSwitchoverRow(params.data)) {
-        if (isMainRefundRow(params.data) || isMainInterestRateRow(params.data)) {
-          return <DualSplitCellRenderer {...params} />;
-        }
-        if (
-          enableSelectIcon &&
-          params.data &&
-          (isType3CompanyRow(params.data) || isType3StatusRow(params.data) || isType3InsuredRow(params.data))
-        ) {
-          return createExpiryCellRenderer<AgGridRow>('center')(params as any);
-        }
-        return getValueWithUnit(params.data, params.value);
-      }
-
-      const fieldKey = params.colDef?.field;
-      const isChecked = Boolean(params.value);
-
-      return (
-        <Grow placement={'cc'}>
-          <Checkbox
-            checked={isChecked}
-            onCheckedChange={(checked) => {
-              if (!fieldKey) return;
-              const newCheckedState = checked === true;
-              params.node?.setData({
-                ...params.data,
-                [fieldKey]: newCheckedState,
-              });
-              setContractState((prev) =>
-                prev.map((item) => (item.id === fieldKey ? { ...item, isSwitch: newCheckedState } : item))
-              );
-            }}
-            aria-label="승환(예정) 선택"
-          />
-        </Grow>
-      );
-    };
-  };
-
-  const checkboxRenderer1 = React.useMemo(() => createCheckboxCellRenderer(setSwitchContracts, false), []);
-  const checkboxRenderer2 = React.useMemo(() => createCheckboxCellRenderer(setNormalContracts, false), []);
-  const checkboxRenderer3 = React.useMemo(() => createCheckboxCellRenderer(setExternalContracts, true), []);
-
-  // Header Component for value3 (ExternalContracts)
-  const ThirdGridHeaderWithDelete = React.useMemo(() => {
-    const Component = (props: IHeaderParams<AgGridRow>) => {
-      const colId = props.column?.getColId();
-      const contractId = colId ? colId.replace(/^v3_/, '') : '';
-
+  // [탭3 전용] 타사기존 헤더 ('타사기존' 라벨 + 삭제 버튼, `field`에서 계약 ID 추출)
+  const ThirdGridHeaderWithDelete = React.useMemo(
+    () => (props: IHeaderParams<GridRow>) => {
+      const contractId = props.column?.getColDef().field ?? '';
       return (
         <Grow className="w-full" gap={2} placement={'cc'}>
           <span className="ag-header-cell-text">타사기존</span>
@@ -896,309 +1038,68 @@ export const Ltpz063 = () => {
           </Button>
         </Grow>
       );
-    };
-    return Component;
-  }, [handleDeleteExternalContract]);
-
-  // value1 rowData
-  const rowData1 = React.useMemo(() => {
-    const ROW_FIELD_MAP: { id: number; type: string; field: keyof SwitchContractItem; ourVal: string }[] = [
-      { id: 1, type: '보험회사명', field: 'company', ourVal: '한화손보' },
-      { id: 2, type: '상품명', field: 'productName', ourVal: '한화 여성간편건강보험 4.0' },
-      { id: 3, type: '계약상태(발생일)', field: 'status', ourVal: '청약중' },
-      { id: 4, type: '피보험자', field: 'insured', ourVal: '홍길순' },
-      { id: 5, type: '보험기간', field: 'period', ourVal: '2024-03-01 ~ 2026-03-31' },
-      { id: 6, type: '보험료', field: 'premium', ourVal: '165,000원' },
-      { id: 7, type: '납입주기/기간', field: 'payPeriod', ourVal: '월납/10년납' },
-      { id: 8, type: '주요보장내용/보험가입금액', field: 'coverage', ourVal: '질병후유장해 3,000만원 등' },
-      { id: 9, type: '해약환급률/기준연월', field: 'refund', ourVal: '신계약 해당사항 없음' },
-      { id: 10, type: '예정이자율 중 공시이율/기준연월', field: 'rate', ourVal: '5.99%' },
-      { id: 11, type: '보험목적', field: 'purpose', ourVal: '장기상해' },
-      { id: 12, type: '면책사유 및 면책사항', field: 'exemption', ourVal: '계약자,피보험자,수익자의 고의사고 등' },
-      { id: 13, type: '승환', field: 'isSwitch', ourVal: '' },
-    ];
-
-    return ROW_FIELD_MAP.map((item) => {
-      const rowObj: any = {
-        id: item.id,
-        type: item.type,
-        ourInsurance1: item.ourVal,
-      };
-
-      switchContracts.forEach((contract) => {
-        rowObj[contract.id] = contract[item.field];
-        if (item.type === '해약환급률/기준연월') {
-          rowObj[`${contract.id}BaseYm`] = contract.refundYm;
-        } else if (item.type === '예정이자율 중 공시이율/기준연월') {
-          rowObj[`${contract.id}BaseYm`] = contract.rateYm;
-        }
-      });
-
-      return rowObj;
-    });
-  }, [switchContracts]);
-
-  // value1 columnDefs
-  const columnDefs1: ColDef<AgGridRow>[] = React.useMemo(
-    () => [
-      {
-        headerName: '구분',
-        colId: 'v1_type',
-        flex: 1,
-        width: attributeColumnWidth(144),
-        cellClass: 'text-left font-bold bg-[var(--color-gray-5)]! leading-[1.1]! py-1 break-keep pl-[1.2rem]!',
-        field: 'type',
-        pinned: 'left',
-        autoHeight: true,
-        wrapText: true,
-        tooltipValueGetter: getTruncatedTooltipValue('type'),
-      },
-      {
-        headerName: '당사신규',
-        colId: 'v1_ourInsurance1',
-        flex: 1,
-        minWidth: attributeColumnWidth(242),
-        cellClass: getValueCellClass,
-        field: 'ourInsurance1',
-        pinned: 'left',
-        tooltipValueGetter: getTruncatedTooltipValue('ourInsurance1'),
-      },
-      ...switchContracts.map((contract) => {
-        const colDef: ColDef<AgGridRow> = {
-          headerName: contract.name,
-          colId: `v1_${contract.id}`,
-          cellClass: getSwitchExternalCellClass,
-          cellClassRules: externalInsuranceCellClassRules,
-          flex: 1,
-          minWidth: attributeColumnWidth(242),
-          field: contract.id,
-          cellRenderer: checkboxRenderer1,
-          editable: ({ data }) =>
-            data ? isEditableTargetRow(data.type) && !isMainRefundRow(data) && !isMainInterestRateRow(data) : false,
-          tooltipValueGetter: getTruncatedTooltipValue(contract.id),
-        };
-        return colDef;
-      }),
-    ],
-    [switchContracts, attributeColumnWidth, checkboxRenderer1]
+    },
+    [handleDeleteExternalContract]
   );
 
-  // value2 rowData
-  const rowData2 = React.useMemo(() => {
-    const ROW_FIELD_MAP: { id: number; type: string; field: keyof SwitchContractItem; ourVal: string }[] = [
-      { id: 1, type: '보험회사명', field: 'company', ourVal: '한화손보' },
-      { id: 2, type: '상품명', field: 'productName', ourVal: '한화 여성간편건강보험 4.0' },
-      { id: 3, type: '계약상태', field: 'status', ourVal: '청약중' },
-      { id: 4, type: '피보험자', field: 'insured', ourVal: '홍길순' },
-      { id: 5, type: '보험기간', field: 'period', ourVal: '2024-03-01 ~ 2026-03-31' },
-      { id: 6, type: '보험료', field: 'premium', ourVal: '165,000원' },
-      { id: 7, type: '납입주기/기간', field: 'payPeriod', ourVal: '월납/10년납' },
-      { id: 8, type: '주요보장내용/ 보험가입금액', field: 'coverage', ourVal: '질병후유장해 3,000만원 등' },
-      { id: 9, type: '해약환급률/기준연월', field: 'refund', ourVal: '신계약 해당사항 없음' },
-      { id: 10, type: '예정이자율 중 공시이율/기준연월', field: 'rate', ourVal: '5.99%' },
-      { id: 11, type: '보험목적', field: 'purpose', ourVal: '장기상해' },
-      { id: 12, type: '면책사유 및 면책사항', field: 'exemption', ourVal: '계약자,피보험자,수익자의 고의사고 등' },
-      { id: 13, type: '승환예정', field: 'isSwitch', ourVal: '' },
-    ];
+  // 현재 활성 탭의 계약 목록 / 행 데이터 / 컬럼 정의를 공통 빌더 1곳에서 생성
+  const activeContracts: ContractItem[] =
+    activeTab === 'value1' ? switchContracts : activeTab === 'value2' ? normalContracts : externalContracts;
 
-    return ROW_FIELD_MAP.map((item) => {
-      const rowObj: any = {
-        id: item.id,
-        type: item.type,
-        ourInsurance1: item.ourVal,
-      };
+  const rowData = React.useMemo(() => buildRowData(activeTab, activeContracts), [activeTab, activeContracts]);
 
-      normalContracts.forEach((contract) => {
-        rowObj[contract.id] = contract[item.field];
-        if (item.type === '해약환급률/기준연월') {
-          rowObj[`${contract.id}BaseYm`] = contract.refundYm;
-        } else if (item.type === '예정이자율 중 공시이율/기준연월') {
-          rowObj[`${contract.id}BaseYm`] = contract.rateYm;
-        }
-      });
-
-      return rowObj;
-    });
-  }, [normalContracts]);
-
-  // value2 columnDefs
-  const columnDefs2: ColDef<AgGridRow>[] = React.useMemo(
-    () => [
-      {
-        headerName: '구분',
-        colId: 'v2_type',
-        flex: 1,
-        width: attributeColumnWidth(144),
-        cellClass: 'text-left font-bold bg-[var(--color-gray-5)]! leading-[1.1]! py-1 break-keep pl-[1.2rem]!',
-        field: 'type',
-        pinned: 'left',
-        autoHeight: true,
-        wrapText: true,
-        tooltipValueGetter: getTruncatedTooltipValue('type'),
-      },
-      {
-        headerName: '당사신규',
-        colId: 'v2_ourInsurance1',
-        flex: 1,
-        minWidth: attributeColumnWidth(242),
-        cellClass: getValueCellClass,
-        field: 'ourInsurance1',
-        pinned: 'left',
-        tooltipValueGetter: getTruncatedTooltipValue('ourInsurance1'),
-      },
-      ...normalContracts.map((contract) => {
-        const colDef: ColDef<AgGridRow> = {
-          headerName: contract.name,
-          colId: `v2_${contract.id}`,
-          cellClass: getSwitchExternalCellClass,
-          cellClassRules: externalInsuranceCellClassRules,
-          flex: 1,
-          minWidth: attributeColumnWidth(242),
-          field: contract.id,
-          cellRenderer: checkboxRenderer2,
-          editable: ({ data }) =>
-            data ? isEditableTargetRow(data.type) && !isMainRefundRow(data) && !isMainInterestRateRow(data) : false,
-          tooltipValueGetter: getTruncatedTooltipValue(contract.id),
-        };
-        return colDef;
-      }),
-    ],
-    [normalContracts, attributeColumnWidth, checkboxRenderer2]
+  const compareCellRenderer = React.useMemo(
+    () => createCompareCellRenderer(activeTab, handleToggleSwitch),
+    [activeTab, handleToggleSwitch]
   );
 
-  // value3 rowData (externalContracts 상태로부터 동적 렌더링)
-  const rowData3 = React.useMemo(() => {
-    const ROW_FIELD_MAP: { id: number; type: string; field: keyof ExternalContractItem; ourVal: string }[] = [
-      { id: 1, type: '보험회사명', field: 'company', ourVal: '한화손보' },
-      { id: 2, type: '상품명', field: 'productName', ourVal: '한화 여성간편건강보험 4.0' },
-      { id: 3, type: '계약상태', field: 'status', ourVal: '청약중' },
-      { id: 4, type: '피보험자', field: 'insured', ourVal: '홍길순' },
-      { id: 5, type: '보험기간', field: 'period', ourVal: '2024-03-01 ~ 2026-03-31' },
-      { id: 6, type: '보험료', field: 'premium', ourVal: '165,000원' },
-      { id: 7, type: '납입주기/기간', field: 'payPeriod', ourVal: '월납/10년납' },
-      { id: 8, type: '주요보장내용/보험가입금액', field: 'coverage', ourVal: '질병후유장해 3,000만원 등' },
-      { id: 9, type: '해약환급률/기준연월', field: 'refund', ourVal: '신계약 해당사항 없음' },
-      { id: 10, type: '예정이자율 중 공시이율/기준연월', field: 'rate', ourVal: '5.99%' },
-      { id: 11, type: '보험목적', field: 'purpose', ourVal: '장기상해' },
-      { id: 12, type: '면책사유 및 면책사항', field: 'exemption', ourVal: '계약자,피보험자,수익자의 고의사고 등' },
-      { id: 13, type: '승환(예정)', field: 'isSwitch', ourVal: '' },
-    ];
+  const columnDefs: ColDef<GridRow>[] = React.useMemo(() => {
+    const isTab3 = activeTab === 'value3';
+    const compareCellClass = getCompareCellClass(activeTab);
 
-    return ROW_FIELD_MAP.map((item) => {
-      const rowObj: any = {
-        id: item.id,
-        type: item.type,
-        ourInsurance1: item.ourVal,
-      };
-
-      externalContracts.forEach((contract) => {
-        rowObj[contract.id] = contract[item.field];
-        if (item.type === '해약환급률/기준연월') {
-          rowObj[`${contract.id}BaseYm`] = contract.refundYm;
-        } else if (item.type === '예정이자율 중 공시이율/기준연월') {
-          rowObj[`${contract.id}BaseYm`] = contract.rateYm;
-        }
-      });
-
-      return rowObj;
-    });
-  }, [externalContracts]);
-
-  // value3 cellEditorSelector
-  const getType3CellEditorSelector = (
-    params: EditableCallbackParams<AgGridRow>
-  ): CellEditorSelectorResult | undefined => {
-    if (isType3CompanyRow(params.data)) {
-      return {
-        component: 'agSelectCellEditor',
-        params: { values: ['선택', '한화손보', '메리츠화재', '삼성화재', 'KB손보', 'DB손보'] },
-      };
-    }
-
-    if (isType3StatusRow(params.data)) {
-      return {
-        component: 'agSelectCellEditor',
-        params: { values: ['선택', '계약상태', '정상', '실효', '해지', '철회', '피보험자'] },
-      };
-    }
-
-    if (isType3InsuredRow(params.data)) {
-      return {
-        component: 'agSelectCellEditor',
-        params: { values: ['선택', '홍길동', '홍길순'] },
-      };
-    }
-
-    if (isType3DateRow(params.data)) {
-      return {
-        component: Ltpz063DatePickerCellEditor,
-        params: { mode: 'range' },
-      };
-    }
-
-    if (isType3PremiumRow(params.data)) {
-      return {
-        component: WonUnitCellEditor,
-      };
-    }
-
-    if (isType3PayPeriodRow(params.data)) {
-      return {
-        component: PayPeriodCellEditor,
-      };
-    }
-
-    return undefined;
-  };
-
-  // value3 columnDefs (externalContracts 상태로부터 동적 렌더링)
-  const columnDefs3: ColDef<AgGridRow>[] = React.useMemo(
-    () => [
+    return [
+      // [좌측 고정 1] 구분 컬럼 (탭1/2: 144px+flex, 탭3: 147px 고정)
       {
         headerName: '구분',
-        colId: 'v3_type',
-        width: attributeColumnWidth(147),
-        cellClass: 'text-left font-bold bg-[var(--color-gray-5)]! leading-[1.1]! py-1 break-keep pl-[1.2rem]!',
         field: 'type',
         pinned: 'left',
+        ...(isTab3 ? { width: attributeColumnWidth(147) } : { flex: 1, width: attributeColumnWidth(144) }),
+        cellClass: TYPE_COLUMN_CLASS,
         autoHeight: true,
         wrapText: true,
         tooltipValueGetter: getTruncatedTooltipValue('type'),
       },
+      // [좌측 고정 2] 당사신규 컬럼 (전 탭 공통, 연노랑 배경 + 읽기전용)
       {
         headerName: '당사신규',
-        colId: 'v3_ourInsurance1',
-        flex: 1,
-        minWidth: attributeColumnWidth(242),
-        cellClass: getValueCellClass,
         field: 'ourInsurance1',
         pinned: 'left',
-        tooltipValueGetter: getTruncatedTooltipValue('ourInsurance1'),
-      },
-      ...externalContracts.map((contract) => ({
-        headerName: '타사기존',
-        colId: `v3_${contract.id}`,
-        headerComponent: ThirdGridHeaderWithDelete,
-        cellClass: getThirdExternalCellClass,
-        cellClassRules: externalInsuranceCellClassRules,
         flex: 1,
         minWidth: attributeColumnWidth(242),
-        maxWidth: attributeColumnWidth(242),
+        cellClass: getOurNewCellClass,
+        tooltipValueGetter: getTruncatedTooltipValue('ourInsurance1'),
+      },
+      // [비교 컬럼] 당사기존 / 타사기존 (탭3은 헤더 삭제 버튼 + 242px 고정폭 + 커스텀 에디터 활성화)
+      ...activeContracts.map<ColDef<GridRow>>((contract) => ({
+        headerName: isTab3 ? '타사기존' : (contract.name ?? '타사기존'),
         field: contract.id,
-        cellRenderer: checkboxRenderer3,
-        editable: (params: EditableCallbackParams<AgGridRow>) =>
-          params.data
-            ? isType3EditableRow(params.data) && !isMainRefundRow(params.data) && !isMainInterestRateRow(params.data)
-            : false,
-        cellEditorSelector: getType3CellEditorSelector,
+        flex: 1,
+        minWidth: attributeColumnWidth(242),
+        ...(isTab3 ? { maxWidth: attributeColumnWidth(242), headerComponent: ThirdGridHeaderWithDelete } : {}),
+        cellClass: compareCellClass,
+        cellClassRules: DUAL_CELL_CLASS_RULES,
+        cellRenderer: compareCellRenderer,
+        // 2분할(dual)과 체크박스(checkbox)는 커스텀 렌더러에서 직접 편집하므로 일반(normal) 행만 AG Grid editable 활성화
+        editable: ({ data }) => isEditableInTab(data, activeTab) && getRowConfig(data)?.cellType === 'normal',
+        ...(isTab3 ? { cellEditorSelector: getTab3CellEditorSelector } : {}),
         tooltipValueGetter: getTruncatedTooltipValue(contract.id),
       })),
-    ],
-    [externalContracts, attributeColumnWidth, checkboxRenderer3, ThirdGridHeaderWithDelete]
-  );
+    ];
+  }, [activeContracts, activeTab, attributeColumnWidth, compareCellRenderer, ThirdGridHeaderWithDelete]);
 
   return (
     <Dialog open>
+      {/* 팝업 크기: size="2xl", 고정 높이 h-[77.1rem] */}
       <DialogContent showCloseButton resizable={true} size="2xl" className="h-[77.1rem]">
         <DialogHeader>
           <DialogTitle>
@@ -1210,6 +1111,8 @@ export const Ltpz063 = () => {
             </Typo>
           </DialogTitle>
         </DialogHeader>
+
+        {/* 본문 3단 레이아웃: [요약 테이블(auto)] [주의사항(auto)] [탭+그리드(1fr)] */}
         <DialogSection className="grid-rows-[auto_auto_1fr]">
           <Grow className="w-full" variant="box-round" placement={'bwc'}>
             <FormTable
@@ -1229,6 +1132,7 @@ export const Ltpz063 = () => {
               </FormRow>
             </FormTable>
           </Grow>
+
           <Gcol className="w-full" placement="ss" variant="box-warning">
             <Typo icon="warning" variant="body-sm">
               1. 보험회사 면책사유 및 면책사항은 &apos;상품설명서 참조&apos;등의 단순 기재가 불가 (금감원 주의사항)
@@ -1242,6 +1146,7 @@ export const Ltpz063 = () => {
               <b>이율 미적용 계약의 경우 &quot;적용이율 없음&quot; 으로 표기됨.</b>
             </Typo>
           </Gcol>
+
           <TabPager
             data={tabs}
             active={active}
@@ -1260,89 +1165,47 @@ export const Ltpz063 = () => {
               </Grow>
             }
           >
-            {active === 'value1' ? (
-              <div className="ag-theme-alpine ag-border-t inner-scroll ag-border-r" data-row={rowData1.length}>
-                <AgGridReact<AgGridRow>
-                  getRowId={(params) => `tab1-${params.data.id}`}
-                  noRowsOverlayComponent={AgGridEmptyComponent}
-                  rowData={rowData1}
-                  columnDefs={columnDefs1}
-                  postSortRows={keepSwitchoverRowAtBottom}
-                  singleClickEdit={true}
-                  defaultColDef={{
-                    sortable: true,
-                    resizable: true,
-                  }}
-                  rowClassRules={{}}
-                  domLayout="normal"
-                  animateRows={false}
-                  tooltipShowMode="whenTruncated"
-                  tooltipShowDelay={0}
-                  alwaysShowVerticalScroll={true}
-                />
-              </div>
-            ) : active === 'value2' ? (
-              <div className="ag-theme-alpine ag-border-t inner-scroll ag-border-r" data-row={rowData2.length}>
-                <AgGridReact<AgGridRow>
-                  getRowId={(params) => `tab2-${params.data.id}`}
-                  noRowsOverlayComponent={AgGridEmptyComponent}
-                  rowData={rowData2}
-                  columnDefs={columnDefs2}
-                  postSortRows={keepSwitchoverRowAtBottom}
-                  singleClickEdit={true}
-                  defaultColDef={{
-                    sortable: true,
-                    resizable: true,
-                  }}
-                  rowClassRules={{}}
-                  domLayout="normal"
-                  animateRows={false}
-                  tooltipShowMode="whenTruncated"
-                  tooltipShowDelay={0}
-                  alwaysShowVerticalScroll={true}
-                />
-              </div>
-            ) : active === 'value3' ? (
-              <div className="ag-theme-alpine ag-border-t inner-scroll ag-border-r" data-row={rowData3.length}>
-                <AgGridReact<AgGridRow>
-                  getRowId={(params) => `tab3-${params.data.id}`}
-                  noRowsOverlayComponent={AgGridEmptyComponent}
-                  rowData={rowData3}
-                  columnDefs={columnDefs3}
-                  postSortRows={keepSwitchoverRowAtBottom}
-                  singleClickEdit={true}
-                  defaultColDef={{
-                    sortable: true,
-                    resizable: true,
-                  }}
-                  rowClassRules={{}}
-                  domLayout="normal"
-                  animateRows={false}
-                  tooltipShowMode="whenTruncated"
-                  tooltipShowDelay={0}
-                  alwaysShowVerticalScroll={true}
-                />
-              </div>
-            ) : null}
+            {/* key={activeTab}으로 탭 전환 시 그리드 인스턴스를 새로 마운트 -> 별도 colId 없이 깔끔하게 동작 */}
+            <div className="ag-theme-alpine ag-border-t inner-scroll ag-border-r" data-row={rowData.length}>
+              <AgGridReact<GridRow>
+                key={activeTab}
+                getRowId={(params) => `${activeTab}-${params.data.id}`}
+                noRowsOverlayComponent={AgGridEmptyComponent}
+                rowData={rowData}
+                columnDefs={columnDefs}
+                postSortRows={keepSwitchoverRowAtBottom}
+                singleClickEdit={true}
+                defaultColDef={{ sortable: true, resizable: true }}
+                rowClassRules={{}}
+                domLayout="normal"
+                animateRows={false}
+                tooltipShowMode="whenTruncated"
+                tooltipShowDelay={0}
+                alwaysShowVerticalScroll={true}
+              />
+            </div>
           </TabPager>
         </DialogSection>
+
         <DialogFooter>
           <DialogFooterArea className="grid grid-cols-[1fr_auto]">
+            {/* 좌측: 탭2/탭3 전용 안내 문구 */}
             <Grow>
-              {active === 'value2' && (
+              {activeTab === 'value2' && (
                 <BulletItem color="warning" size="sm" type="ref">
                   해약예정인 계약은 승환예정 체크박스 선택 후 저장해주시기 바랍니다.
                 </BulletItem>
               )}
-              {active === 'value3' && (
+              {activeTab === 'value3' && (
                 <BulletItem color="warning" size="sm" type="ref">
                   06.6월 이전 비교안내할 타 보험회사 계약이 있거나, 고객님께서 추가로 안내받고 싶어하는 계약이 있는 경우
                   작성해주세요.
                 </BulletItem>
               )}
             </Grow>
+            {/* 우측: 탭3 전용(불러오기, 타사승환추가) + 공통(저장, 닫기) */}
             <Grow>
-              {active === 'value3' && (
+              {activeTab === 'value3' && (
                 <>
                   <Button variant={'outlined'} size={'xl'} color={'gray'}>
                     불러오기

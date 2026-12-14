@@ -112,6 +112,20 @@ function applyCharFilter(value: string, filter: string): string {
   return filtered;
 }
 
+/** '.'을 제외한 글자 수가 maxLength를 넘지 않도록 값을 자름 ('.'은 길이에 포함하지 않음) */
+function truncateExcludingDot(value: string, maxLength: number): string {
+  let count = 0;
+  let result = '';
+  for (const char of value) {
+    if (char !== '.') {
+      if (count >= maxLength) continue;
+      count += 1;
+    }
+    result += char;
+  }
+  return result;
+}
+
 /** 숫자 문자열을 천 단위 콤마 형식으로 변환 (소수점 보존) */
 function formatAmount(value: string) {
   const sanitized = sanitizeAmountInput(value);
@@ -335,7 +349,9 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // 필터 체인: restrictedChars(블랙리스트) → charFilter(화이트리스트) 순서로 적용
     const restricted = restrictChars ? applyRestrictedCharsFilter(e.target.value) : e.target.value;
-    const val = charFilter ? applyCharFilter(restricted, charFilter) : restricted;
+    const filtered = charFilter ? applyCharFilter(restricted, charFilter) : restricted;
+    const val =
+      charFilter === 'num-dot' && maxLength !== undefined ? truncateExcludingDot(filtered, maxLength) : filtered;
 
     if (commaAmount) {
       const normalizedValue = sanitizeAmountInput(val);
@@ -587,7 +603,7 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
       required={required}
       readOnly={readOnly}
       disabled={disabled}
-      maxLength={maxLength}
+      maxLength={charFilter === 'num-dot' ? undefined : maxLength}
       minLength={minLength}
       aria-invalid={shouldShowError || undefined}
       aria-describedby={shouldShowError ? errorId : undefined}
@@ -651,7 +667,7 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
                       required={required}
                       readOnly={readOnly}
                       disabled={disabled}
-                      maxLength={maxLength}
+                      maxLength={charFilter === 'num-dot' ? undefined : maxLength}
                       minLength={minLength}
                       aria-invalid={shouldShowError || undefined}
                       aria-describedby={shouldShowError ? errorId : undefined}
@@ -691,7 +707,7 @@ const Input = React.forwardRef<HTMLInputElement, UIInputProps>(function Input(
                 required={required}
                 readOnly={readOnly}
                 disabled={disabled}
-                maxLength={maxLength}
+                maxLength={charFilter === 'num-dot' ? undefined : maxLength}
                 minLength={minLength}
                 aria-invalid={shouldShowError || undefined}
                 aria-describedby={shouldShowError ? errorId : undefined}
