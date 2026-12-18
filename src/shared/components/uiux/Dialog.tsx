@@ -23,7 +23,7 @@ import { DialogPortalContainerContext, useDialogPortalContainer } from './Dialog
 
 type DialogSizeValue = number | string;
 
-type DialogSizePreset = 'xs' | 'sm' | 'md' | 'ml' | 'lg' | 'xl' | '2xl' | 'full';
+type DialogSizePreset = 'xs' | 'sm' | 'md' | 'ml' | 'lg' | 'xl' | '2xl' | 'full' | 'screen';
 
 type DialogSizeConfig = {
   width?: DialogSizeValue;
@@ -43,7 +43,9 @@ const DIALOG_VIEWPORT_GAP = '2.4rem';
 const DIALOG_DEFAULT_MAX_HEIGHT = `calc(100vh - ${DIALOG_VIEWPORT_GAP})`;
 const DIALOG_FULL_WIDTH = `calc(100vw - 2rem)`;
 const DIALOG_FULL_HEIGHT = `calc(100vh - 2rem)`;
-const DIALOG_PRESET_WIDTH: Record<Exclude<DialogSizePreset, 'full'>, string> = {
+const DIALOG_SCREEN_WIDTH = '100vw';
+const DIALOG_SCREEN_HEIGHT = '100vh';
+const DIALOG_PRESET_WIDTH: Record<Exclude<DialogSizePreset, 'full' | 'screen'>, string> = {
   xs: '32rem',
   sm: '48rem',
   md: '56rem',
@@ -88,6 +90,9 @@ const parseCssSizeToPx = (value?: DialogSizeValue): number | undefined => {
   if (!value || typeof value !== 'string') return undefined;
   const trimmed = value.trim();
   if (trimmed.toLowerCase() === 'auto') return undefined;
+  if (trimmed.toLowerCase() === 'screen' || trimmed === DIALOG_SCREEN_HEIGHT || trimmed === DIALOG_SCREEN_WIDTH) {
+    if (typeof window !== 'undefined') return window.innerHeight;
+  }
   if (trimmed.toLowerCase() === 'full' || trimmed === DIALOG_FULL_HEIGHT || trimmed === DIALOG_FULL_WIDTH) {
     if (typeof window !== 'undefined') return window.innerHeight - 24;
   }
@@ -130,9 +135,9 @@ const parseWidthStrFromClassName = (className?: string): string | undefined => {
 };
 
 const getTargetWidthPx = (size?: DialogSize, className?: string): number | undefined => {
-  if (size === 'full') return undefined;
+  if (size === 'full' || size === 'screen') return undefined;
   if (typeof size === 'string' && size in DIALOG_PRESET_WIDTH) {
-    return parseCssSizeToPx(DIALOG_PRESET_WIDTH[size as Exclude<DialogSizePreset, 'full'>]);
+    return parseCssSizeToPx(DIALOG_PRESET_WIDTH[size as Exclude<DialogSizePreset, 'full' | 'screen'>]);
   }
   if (isDialogSizeConfig(size)) {
     return parseCssSizeToPx(size.width) ?? parseCssSizeToPx(size.maxWidth);
@@ -146,7 +151,7 @@ const getTargetWidthPx = (size?: DialogSize, className?: string): number | undef
 };
 
 const getTargetHeightPx = (size?: DialogSize, className?: string): number | undefined => {
-  if (size === 'full') return undefined;
+  if (size === 'full' || size === 'screen') return undefined;
   if (typeof size === 'string' && size in DIALOG_PRESET_HEIGHT) {
     return parseCssSizeToPx(DIALOG_PRESET_HEIGHT[size as DialogSizePreset]);
   }
@@ -167,6 +172,13 @@ const resolveSizeValue = (value?: DialogSizeValue, presetMap?: Record<string, st
     const trimmed = value.trim();
     if (trimmed.toLowerCase() === 'auto') {
       return 'auto';
+    }
+    if (trimmed.toLowerCase() === 'screen') {
+      return presetMap === DIALOG_PRESET_HEIGHT
+        ? DIALOG_SCREEN_HEIGHT
+        : presetMap === DIALOG_PRESET_WIDTH
+          ? DIALOG_SCREEN_WIDTH
+          : 'screen';
     }
     if (trimmed.toLowerCase() === 'full') {
       return presetMap === DIALOG_PRESET_HEIGHT
@@ -202,11 +214,14 @@ const getInitialSectionWidth = (
   if (predefinedWidth) {
     return `calc(${predefinedWidth} - 4.8rem)`;
   }
+  if (size === 'screen') {
+    return 'calc(100vw - 4.8rem)';
+  }
   if (size === 'full') {
     return 'calc(100vw - 6.8rem)';
   }
   if (typeof size === 'string' && size in DIALOG_PRESET_WIDTH) {
-    const presetW = DIALOG_PRESET_WIDTH[size as Exclude<DialogSizePreset, 'full'>];
+    const presetW = DIALOG_PRESET_WIDTH[size as Exclude<DialogSizePreset, 'full' | 'screen'>];
     return `calc(${presetW} - 4.8rem)`;
   }
   const classW = parseWidthStrFromClassName(className);
@@ -224,6 +239,18 @@ const resolveDialogSize = (
   overrideHeight?: DialogSizeValue,
   overrideWidth?: DialogSizeValue
 ) => {
+  if (size === 'screen') {
+    return {
+      width: DIALOG_SCREEN_WIDTH,
+      height: DIALOG_SCREEN_HEIGHT,
+      maxHeight: DIALOG_SCREEN_HEIGHT,
+      maxWidth: DIALOG_SCREEN_WIDTH,
+      isFullSize: true,
+      isFullWidth: true,
+      isScreenSize: true,
+    };
+  }
+
   if (size === 'full') {
     return {
       width: DIALOG_FULL_WIDTH,
@@ -232,6 +259,7 @@ const resolveDialogSize = (
       maxWidth: DIALOG_FULL_WIDTH,
       isFullSize: true,
       isFullWidth: true,
+      isScreenSize: false,
     };
   }
 
@@ -248,62 +276,90 @@ const resolveDialogSize = (
   const effectiveWidth = explicitWidth !== undefined ? explicitWidth : predefinedSize?.width;
   const effectiveHeight = explicitHeight !== undefined ? explicitHeight : predefinedSize?.height;
 
+  const isHeightScreen =
+    effectiveHeight === 'screen' || effectiveHeightCss === 'screen' || effectiveHeightCss === DIALOG_SCREEN_HEIGHT;
+  const isWidthScreen =
+    effectiveWidth === 'screen' || effectiveWidthCss === 'screen' || effectiveWidthCss === DIALOG_SCREEN_WIDTH;
   const isHeightFull =
     effectiveHeight === 'full' || effectiveHeightCss === 'full' || effectiveHeightCss === DIALOG_FULL_HEIGHT;
   const isWidthFull =
     effectiveWidth === 'full' || effectiveWidthCss === 'full' || effectiveWidthCss === DIALOG_FULL_WIDTH;
 
+  if (isWidthScreen && isHeightScreen) {
+    return {
+      width: DIALOG_SCREEN_WIDTH,
+      height: DIALOG_SCREEN_HEIGHT,
+      maxWidth: DIALOG_SCREEN_WIDTH,
+      maxHeight: DIALOG_SCREEN_HEIGHT,
+      isFullSize: true,
+      isFullWidth: true,
+      isScreenSize: true,
+    };
+  }
+
   const targetWidth =
     effectiveWidthCss !== undefined ? parseCssSizeToPx(effectiveWidthCss) : getTargetWidthPx(size, className);
 
   // 모달 목표 가로 크기가 브라우저 뷰포트 크기 - 20px 이상이면 가로만 풀사이즈(width: DIALOG_FULL_WIDTH)로 반환 (세로는 제외)
-  if (viewportWidth && targetWidth !== undefined && targetWidth >= viewportWidth - 20) {
+  if (!isWidthScreen && viewportWidth && targetWidth !== undefined && targetWidth >= viewportWidth - 20) {
     return {
       width: DIALOG_FULL_WIDTH,
-      height: isHeightFull ? DIALOG_FULL_HEIGHT : effectiveHeightCss,
+      height: isHeightScreen ? DIALOG_SCREEN_HEIGHT : isHeightFull ? DIALOG_FULL_HEIGHT : effectiveHeightCss,
       maxWidth: DIALOG_FULL_WIDTH,
-      maxHeight: isHeightFull
-        ? DIALOG_FULL_HEIGHT
-        : ((isDialogSizeConfig(size) ? toCssSize(size.maxHeight) : undefined) ?? DIALOG_DEFAULT_MAX_HEIGHT),
-      isFullSize: isHeightFull,
+      maxHeight: isHeightScreen
+        ? DIALOG_SCREEN_HEIGHT
+        : isHeightFull
+          ? DIALOG_FULL_HEIGHT
+          : ((isDialogSizeConfig(size) ? toCssSize(size.maxHeight) : undefined) ?? DIALOG_DEFAULT_MAX_HEIGHT),
+      isFullSize: isHeightFull || isHeightScreen,
       isFullWidth: true,
+      isScreenSize: false,
     };
   }
 
   if (effectiveWidthCss !== undefined || effectiveHeightCss !== undefined) {
     const isConfig = isDialogSizeConfig(size);
     const hasConfigHeight = explicitHeight !== undefined || (isConfig && size.height !== undefined);
-    const defaultMaxH = isHeightFull
-      ? DIALOG_FULL_HEIGHT
-      : hasConfigHeight && (!isConfig || size.maxHeight === undefined)
-        ? undefined
-        : DIALOG_DEFAULT_MAX_HEIGHT;
+    const defaultMaxH = isHeightScreen
+      ? DIALOG_SCREEN_HEIGHT
+      : isHeightFull
+        ? DIALOG_FULL_HEIGHT
+        : hasConfigHeight && (!isConfig || size.maxHeight === undefined)
+          ? undefined
+          : DIALOG_DEFAULT_MAX_HEIGHT;
 
     return {
-      width: isWidthFull
-        ? DIALOG_FULL_WIDTH
-        : (effectiveWidthCss ??
-          (typeof size === 'string' && size in DIALOG_PRESET_WIDTH
-            ? DIALOG_PRESET_WIDTH[size as Exclude<DialogSizePreset, 'full'>]
-            : isDialogSizeConfig(size)
-              ? toCssSize(size.width)
-              : undefined)),
-      height: isHeightFull
-        ? DIALOG_FULL_HEIGHT
-        : (effectiveHeightCss ??
-          (typeof size === 'string' && size in DIALOG_PRESET_HEIGHT
-            ? DIALOG_PRESET_HEIGHT[size as DialogSizePreset]
-            : isDialogSizeConfig(size)
-              ? toCssSize(size.height)
-              : undefined)),
+      width: isWidthScreen
+        ? DIALOG_SCREEN_WIDTH
+        : isWidthFull
+          ? DIALOG_FULL_WIDTH
+          : (effectiveWidthCss ??
+            (typeof size === 'string' && size in DIALOG_PRESET_WIDTH
+              ? DIALOG_PRESET_WIDTH[size as Exclude<DialogSizePreset, 'full' | 'screen'>]
+              : isDialogSizeConfig(size)
+                ? toCssSize(size.width)
+                : undefined)),
+      height: isHeightScreen
+        ? DIALOG_SCREEN_HEIGHT
+        : isHeightFull
+          ? DIALOG_FULL_HEIGHT
+          : (effectiveHeightCss ??
+            (typeof size === 'string' && size in DIALOG_PRESET_HEIGHT
+              ? DIALOG_PRESET_HEIGHT[size as DialogSizePreset]
+              : isDialogSizeConfig(size)
+                ? toCssSize(size.height)
+                : undefined)),
       minWidth: isDialogSizeConfig(size) ? toCssSize(size.minWidth) : undefined,
       minHeight: isDialogSizeConfig(size) ? toCssSize(size.minHeight) : undefined,
-      maxWidth: isWidthFull
-        ? DIALOG_FULL_WIDTH
-        : ((isDialogSizeConfig(size) ? toCssSize(size.maxWidth) : undefined) ?? DIALOG_FULL_WIDTH),
+      maxWidth: isWidthScreen
+        ? DIALOG_SCREEN_WIDTH
+        : isWidthFull
+          ? DIALOG_FULL_WIDTH
+          : ((isDialogSizeConfig(size) ? toCssSize(size.maxWidth) : undefined) ?? DIALOG_FULL_WIDTH),
       maxHeight: defaultMaxH,
-      isFullSize: isHeightFull && isWidthFull,
-      isFullWidth: isWidthFull,
+      isFullSize: (isHeightFull || isHeightScreen) && (isWidthFull || isWidthScreen),
+      isFullWidth: isWidthFull || isWidthScreen,
+      isScreenSize: false,
     };
   }
 
@@ -322,6 +378,7 @@ const resolveDialogSize = (
       maxHeight: DIALOG_DEFAULT_MAX_HEIGHT,
       isFullSize: false,
       isFullWidth: false,
+      isScreenSize: false,
     };
   }
 
@@ -335,6 +392,7 @@ const resolveDialogSize = (
       maxWidth: toCssSize(size.maxWidth) ?? DIALOG_FULL_WIDTH,
       maxHeight: toCssSize(size.maxHeight) ?? (hasHeight ? undefined : DIALOG_DEFAULT_MAX_HEIGHT),
       isFullSize: false,
+      isScreenSize: false,
     };
   }
 
@@ -342,6 +400,7 @@ const resolveDialogSize = (
     maxWidth: DIALOG_FULL_WIDTH,
     maxHeight: DIALOG_DEFAULT_MAX_HEIGHT,
     isFullSize: false,
+    isScreenSize: false,
   };
 };
 
@@ -1139,7 +1198,7 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   zIndex?: number;
   /**
    * 다이얼로그 크기 규격 설정 (너비/높이 사이즈)
-   * - 프리셋: 'xs' | 'sm' | 'md' | 'ml' | 'lg' | 'xl' | '2xl' | 'full'
+   * - 프리셋: 'xs' | 'sm' | 'md' | 'ml' | 'lg' | 'xl' | '2xl' | 'full' | 'screen'
    * - 커스텀: `{ width, height, minWidth, minHeight, maxWidth, maxHeight }`
    */
   size?: DialogSize;
@@ -1457,7 +1516,7 @@ function DialogContent({
       // 세로 높이 결정
       const rawHeight =
         heightProp ?? iframeHeight ?? (isDialogSizeConfig(size) ? size.height : undefined) ?? predefined?.height;
-      const isHeightFull = rawHeight === 'full';
+      const isHeightFull = rawHeight === 'full' || rawHeight === 'screen';
       const parsedIframeHeight =
         typeof rawHeight === 'number'
           ? rawHeight
@@ -1578,9 +1637,10 @@ function DialogContent({
     () => resolveDialogSize(size, viewportWidth, className, predefinedSize, effectiveHeight, widthProp),
     [size, viewportWidth, className, predefinedSize, effectiveHeight, widthProp]
   );
-  const isFullSize = size === 'full' || resolvedSize.isFullSize;
+  const isScreenSize = size === 'screen' || Boolean(resolvedSize.isScreenSize);
+  const isFullSize = size === 'full' || isScreenSize || resolvedSize.isFullSize;
   const isFullWidth = isFullSize || resolvedSize.isFullWidth || isContentOverflowing;
-  const isAutoFullWidth = isFullWidth && size !== 'full';
+  const isAutoFullWidth = isFullWidth && size !== 'full' && size !== 'screen';
   const initialSectionWidth = React.useMemo(
     () => getInitialSectionWidth(size, className, predefinedWidthCss, widthProp),
     [size, className, predefinedWidthCss, widthProp]
@@ -1726,6 +1786,25 @@ function DialogContent({
       };
     }
 
+    if (isScreenSize && !isRelative) {
+      return {
+        ...(props.style ?? {}),
+        position: 'fixed',
+        top: '0px',
+        left: '0px',
+        right: '0px',
+        bottom: '0px',
+        width: '100%',
+        height: '100%',
+        maxWidth: '100%',
+        maxHeight: '100%',
+        transform: 'none',
+        zIndex: parallelZIndex,
+        cursor: 'default',
+        userSelect: 'auto',
+      };
+    }
+
     if (isRelative) {
       return {
         ...(props.style ?? {}),
@@ -1733,20 +1812,24 @@ function DialogContent({
         top: '0px',
         left: '0px',
         transform: 'none',
-        width: isFullWidth
-          ? DIALOG_FULL_WIDTH
-          : resizedSize.width > 0
-            ? `${resizedSize.width}px`
-            : (resolvedSize.width ?? '100%'),
-        height: isFullSize
-          ? DIALOG_FULL_HEIGHT
-          : resizedSize.height > 0
-            ? `${resizedSize.height}px`
-            : resolvedSize.height,
+        width: isScreenSize
+          ? DIALOG_SCREEN_WIDTH
+          : isFullWidth
+            ? DIALOG_FULL_WIDTH
+            : resizedSize.width > 0
+              ? `${resizedSize.width}px`
+              : (resolvedSize.width ?? '100%'),
+        height: isScreenSize
+          ? DIALOG_SCREEN_HEIGHT
+          : isFullSize
+            ? DIALOG_FULL_HEIGHT
+            : resizedSize.height > 0
+              ? `${resizedSize.height}px`
+              : resolvedSize.height,
         minWidth: resolvedSize.minWidth,
         minHeight: resolvedSize.minHeight,
         maxWidth: 'none',
-        maxHeight: isFullSize ? DIALOG_FULL_HEIGHT : resolvedSize.maxHeight,
+        maxHeight: isScreenSize ? DIALOG_SCREEN_HEIGHT : isFullSize ? DIALOG_FULL_HEIGHT : resolvedSize.maxHeight,
         zIndex: parallelZIndex,
       };
     }
@@ -1799,7 +1882,12 @@ function DialogContent({
       transformValue = `${transformValue} translate(${position.x}px, ${position.y}px)`;
     }
 
-    const effectiveMaxWidth = resolvedAllowOverflowDrag ? 'none' : DIALOG_FULL_WIDTH;
+    const effectiveMaxWidth =
+      resolvedSize.maxWidth === DIALOG_SCREEN_WIDTH
+        ? DIALOG_SCREEN_WIDTH
+        : resolvedAllowOverflowDrag
+          ? 'none'
+          : DIALOG_FULL_WIDTH;
 
     return {
       ...(props.style ?? {}),
@@ -1808,16 +1896,28 @@ function DialogContent({
       transform: isFullSize ? `translate(-50%, -50%)` : transformValue,
       cursor: isDragging ? 'grabbing' : isResizing ? 'auto' : undefined,
       userSelect: isDragging || isResizing ? 'none' : undefined,
-      width: isFullWidth ? DIALOG_FULL_WIDTH : resizedSize.width > 0 ? `${resizedSize.width}px` : resolvedSize.width,
+      width: isFullWidth
+        ? resolvedSize.width === DIALOG_SCREEN_WIDTH
+          ? DIALOG_SCREEN_WIDTH
+          : DIALOG_FULL_WIDTH
+        : resizedSize.width > 0
+          ? `${resizedSize.width}px`
+          : resolvedSize.width,
       height: isFullSize
-        ? DIALOG_FULL_HEIGHT
+        ? resolvedSize.height === DIALOG_SCREEN_HEIGHT
+          ? DIALOG_SCREEN_HEIGHT
+          : DIALOG_FULL_HEIGHT
         : resizedSize.height > 0
           ? `${resizedSize.height}px`
           : resolvedSize.height,
       minWidth: resolvedSize.minWidth,
       minHeight: resolvedSize.minHeight,
       maxWidth: effectiveMaxWidth,
-      maxHeight: isFullSize ? DIALOG_FULL_HEIGHT : resolvedSize.maxHeight,
+      maxHeight: isFullSize
+        ? resolvedSize.maxHeight === DIALOG_SCREEN_HEIGHT
+          ? DIALOG_SCREEN_HEIGHT
+          : DIALOG_FULL_HEIGHT
+        : resolvedSize.maxHeight,
       zIndex: parallelZIndex,
     };
   }, [
@@ -1836,6 +1936,7 @@ function DialogContent({
     isFullscreen,
     isSplit,
     defaultPosition,
+    isScreenSize,
     isFullSize,
     isFullWidth,
     isRelative,
@@ -2096,9 +2197,10 @@ function DialogContent({
             data-is-iframe={isIframeState ? 'true' : undefined}
             data-is-hwsfa={isHwsfaState ? 'true' : undefined}
             className={cn(
-              isRelative ? 'relative w-full' : 'absolute w-full',
+              isRelative ? 'relative w-full' : isScreenSize ? 'fixed inset-0 w-full' : 'absolute w-full',
               'grid grid-rows-[auto_1fr_auto] gap-5 !pointer-events-auto bg-white rounded-[0.2rem] border border-[#1f1f1f] px-0 py-0 shadow-[0_0.2rem_1.2rem_0_#222222] outline-none',
-              disableMotion || isDragging || !!isResizing || isSplit || isFullscreen || isIframeState
+              isScreenSize && 'rounded-none border-0 shadow-none',
+              disableMotion || isDragging || !!isResizing || isSplit || isFullscreen || isScreenSize || isIframeState
                 ? 'transition-none'
                 : 'dialog-bounce-transition',
               (isDragging || !!isResizing) && 'select-none [&_*]:select-none',

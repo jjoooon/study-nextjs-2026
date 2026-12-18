@@ -438,7 +438,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
     setRightMonth(nextMonth);
   };
 
-  const handleSelect = (selectedValue: CalendarSelection, selectedDay?: Date, sourceSide?: 'left' | 'right') => {
+  const processSelect = (selectedValue: CalendarSelection, selectedDay?: Date, sourceSide?: 'left' | 'right'): void => {
     if (isRangeMode) {
       if (selectedDay) {
         const clickedDay = new Date(selectedDay);
@@ -570,6 +570,10 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
       onChange?.(undefined, '');
     }
     setInvalidDate(false);
+  };
+
+  const handleSelect = (selectedValue: CalendarSelection, selectedDay?: Date): void => {
+    processSelect(selectedValue, selectedDay);
   };
 
   const handleRangeInputChange = (part: 'from' | 'to') => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -985,7 +989,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
                 <Calendar
                   mode={'range'}
                   selected={rangeSelected}
-                  onSelect={(val, day) => handleSelect(val, day, 'left')}
+                  onSelect={(val, day) => processSelect(val, day, 'left')}
                   captionLayout={'dropdown'}
                   month={leftMonth}
                   onMonthChange={handleLeftMonthChange}
@@ -1007,7 +1011,7 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
                 <Calendar
                   mode={'range'}
                   selected={rangeSelected}
-                  onSelect={(val, day) => handleSelect(val, day, 'right')}
+                  onSelect={(val, day) => processSelect(val, day, 'right')}
                   captionLayout={'dropdown'}
                   month={rightMonth}
                   onMonthChange={handleRightMonthChange}

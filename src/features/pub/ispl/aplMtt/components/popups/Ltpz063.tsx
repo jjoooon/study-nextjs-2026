@@ -557,14 +557,17 @@ const isEditableInTab = (row: GridRow | undefined, tab: TabKey): boolean => {
 /** 2분할 셀 우측 기준연월(YYYY-MM) 저장 필드명 (`ext_1` -> `ext_1BaseYm`) */
 const getBaseYmField = (field: string | undefined): string => (field ? `${field}BaseYm` : 'baseYm');
 
-/** 행 정렬(`align`) + 값(숫자/문구)에 따른 공통 정렬·말줄임 클래스 반환 */
+/** 행 정렬(`align`) + 값(숫자/문구)에 따른 가로 정렬 클래스 (`text-right` | `text-center`) */
+const getTextAlignClass = (row: GridRow | undefined, value: GridCellValue): string =>
+  getRowConfig(row)?.align === 'numeric' && isNumericDisplayValue(value) ? 'text-right' : 'text-center';
+
+/** 행 정렬(`align`) + 값(숫자/문구)에 따른 셀 클래스 (배경색 + 인라인 편집 인풋 정렬 담당) */
 const getAlignmentClass = (row: GridRow | undefined, value: GridCellValue, isOurNew: boolean): string => {
   const align = getRowConfig(row)?.align ?? 'center';
   const bgClass = isOurNew ? ' bg-[var(--color-warning-5)]!' : '';
 
   if (align === 'text') {
-    const flexPrefix = isOurNew ? 'flex items-center ' : '';
-    return `${flexPrefix}text-center [&_.ag-input-field-input]:text-left${bgClass} truncate-no`;
+    return `text-center [&_.ag-input-field-input]:text-left${bgClass} truncate-no`;
   }
   if (align === 'numeric' && isNumericDisplayValue(value)) {
     return `text-right [&_.ag-input-field-input]:text-right${bgClass} truncate-no`;
@@ -631,7 +634,11 @@ const getTruncatedTooltipValue =
       }
 
       if (cellEl) {
-        const targetEl = cellEl.querySelector<HTMLElement>('.ag-cell-value') ?? cellEl;
+        // 2겹 래퍼(renderCenteredTextCell)를 쓰는 셀은 안쪽 [data-cell-text]의 실제 넘침 여부로 잘림 판별
+        const targetEl =
+          cellEl.querySelector<HTMLElement>('[data-cell-text]') ??
+          cellEl.querySelector<HTMLElement>('.ag-cell-value') ??
+          cellEl;
         if (targetEl.scrollWidth <= targetEl.clientWidth + 1) {
           return '';
         }
@@ -932,17 +939,40 @@ const DualSplitCellRenderer = (params: ICellRendererParams<GridRow>) => {
 const selectIconCellRenderer = createExpiryCellRenderer<GridRow>('center');
 
 /**
+ * [공통 텍스트 셀 렌더러] 2줄(`autoHeight`) 행에서도 세로 정중앙 + 뒤쪽 말줄임(`truncate-no`) 보장
+ * - AG Grid 기본 `.ag-cell`(`display: inline-block` + 1줄 고정 `line-height`)을 건드리지 않고,
+ *   바깥 `div(flex w-full h-full items-center)`가 세로 정중앙을,
+ *   안쪽 `span(block flex-1 min-w-0 truncate-no)`이 가로 정렬(`text-center`/`text-right`)과 뒤쪽 잘림을 담당합니다.
+ */
+const renderCenteredTextCell = (row: GridRow | undefined, value: GridCellValue) => {
+  const displayValue = formatValueWithUnit(row, value);
+  const textAlignClass = getTextAlignClass(row, displayValue);
+
+  return (
+    <div className="flex w-full h-full items-center">
+      <span data-cell-text className={`block flex-1 min-w-0 leading-normal truncate-no ${textAlignClass}`}>
+        {displayValue}
+      </span>
+    </div>
+  );
+};
+
+/** [당사신규 컬럼 전용] 2줄 행 세로 중앙 정렬 + 말줄임 지원 셀 렌더러 */
+const ourNewCellRenderer = (params: ICellRendererParams<GridRow>) =>
+  renderCenteredTextCell(params.data, params.value as GridCellValue);
+
+/**
  * [전 탭 비교 컬럼 통합 셀 렌더러]
- * - `dual` 행     -> `DualSplitCellRenderer` (좌: 비율% | 우: 기준연월)
- * - `checkbox` 행 -> `Checkbox` (승환/승환예정/승환(예정))
+ * - `dual` 행       -> `DualSplitCellRenderer` (좌: 비율% | 우: 기준연월)
+ * - `checkbox` 행   -> `Checkbox` (승환/승환예정/승환(예정))
  * - 탭3 `select` 행 -> 드롭다운 화살표 아이콘(`createExpiryCellRenderer`)
- * - 그 외 일반 행 -> 단위 보정 텍스트(`formatValueWithUnit`)
+ * - 그 외 일반 행   -> 세로 중앙 + 단위 보정 텍스트(`renderCenteredTextCell`)
  */
 const createCompareCellRenderer =
   (tab: TabKey, onToggleSwitch: (contractId: string, checked: boolean) => void) =>
   (params: ICellRendererParams<GridRow>) => {
     const config = getRowConfig(params.data);
-    if (!config) return formatValueWithUnit(params.data, params.value as GridCellValue);
+    if (!config) return renderCenteredTextCell(params.data, params.value as GridCellValue);
 
     if (config.cellType === 'dual') {
       return <DualSplitCellRenderer {...params} />;
@@ -951,7 +981,7 @@ const createCompareCellRenderer =
     if (config.cellType === 'checkbox') {
       const fieldKey = params.colDef?.field;
       return (
-        <Grow placement={'cc'}>
+        <Grow placement={'cc'} className="w-full h-full">
           <Checkbox
             checked={Boolean(params.value)}
             onCheckedChange={(checked) => {
@@ -970,7 +1000,7 @@ const createCompareCellRenderer =
       return selectIconCellRenderer(params);
     }
 
-    return formatValueWithUnit(params.data, params.value as GridCellValue);
+    return renderCenteredTextCell(params.data, params.value as GridCellValue);
   };
 
 // ============================================================================
@@ -1069,7 +1099,7 @@ export const Ltpz063 = () => {
         wrapText: true,
         tooltipValueGetter: getTruncatedTooltipValue('type'),
       },
-      // [좌측 고정 2] 당사신규 컬럼 (전 탭 공통, 연노랑 배경 + 읽기전용)
+      // [좌측 고정 2] 당사신규 컬럼 (전 탭 공통, 연노랑 배경 + 읽기전용 + 2줄 행 세로 중앙 정렬)
       {
         headerName: '당사신규',
         field: 'ourInsurance1',
@@ -1077,6 +1107,7 @@ export const Ltpz063 = () => {
         flex: 1,
         minWidth: attributeColumnWidth(242),
         cellClass: getOurNewCellClass,
+        cellRenderer: ourNewCellRenderer,
         tooltipValueGetter: getTruncatedTooltipValue('ourInsurance1'),
       },
       // [비교 컬럼] 당사기존 / 타사기존 (탭3은 헤더 삭제 버튼 + 242px 고정폭 + 커스텀 에디터 활성화)
@@ -1179,7 +1210,8 @@ export const Ltpz063 = () => {
                 rowClassRules={{}}
                 domLayout="normal"
                 animateRows={false}
-                tooltipShowMode="whenTruncated"
+                // 2겹 텍스트 래퍼([data-cell-text])의 실제 잘림 여부를 getTruncatedTooltipValue가 직접 판별하므로 standard 모드 사용
+                tooltipShowMode="standard"
                 tooltipShowDelay={0}
                 alwaysShowVerticalScroll={true}
               />

@@ -77,7 +77,7 @@ const meta: Meta<DialogContentProps> = {
                   <b>defaultPosition</b>으로 초기 위치를 지정할 수 있습니다.
                 </li>
                 <li>
-                  <b>size</b>는 <b>sm/md/lg/full</b> preset 또는 width/height 객체를 지원합니다.
+                  <b>size</b>는 <b>sm/md/lg/full/screen</b> preset 또는 width/height 객체를 지원합니다.
                 </li>
                 <li>
                   <b>showCloseButton</b>으로 우측 상단 닫기 버튼 표시 여부를 제어합니다.
@@ -176,8 +176,8 @@ import { Button } from '@uiux/Button';
     },
     size: {
       control: 'select',
-      options: ['sm', 'md', 'lg', 'full'],
-      description: '크기 설정: sm/md/lg/full 또는 { width, height, minWidth, minHeight, maxWidth, maxHeight }',
+      options: ['sm', 'md', 'lg', 'full', 'screen'],
+      description: '크기 설정: sm/md/lg/full/screen 또는 { width, height, minWidth, minHeight, maxWidth, maxHeight }',
       table: { category: 'prop' },
     },
     showOverlay: {
