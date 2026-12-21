@@ -107,6 +107,20 @@ function getNextMonthDate(base: Date): Date {
 }
 
 /**
+ * autoRangeDays로 계산된 최대 허용 종료일과 maxDate 중 더 이른 날짜를 반환합니다.
+ * 예: autoRangeDays=7, from=10일(이론상 16일), maxDate=14일 -> 14일 반환 (15, 16일 비활성화)
+ */
+function getEffectiveMaxDate(from: Date, autoRangeDays: number, maxDate?: Date): Date {
+  const maxAllowed = new Date(from);
+  maxAllowed.setHours(0, 0, 0, 0);
+  maxAllowed.setDate(maxAllowed.getDate() + autoRangeDays - 1);
+  if (maxDate && maxAllowed > maxDate) {
+    return new Date(maxDate);
+  }
+  return maxAllowed;
+}
+
+/**
  * DatePickerInput 컴포넌트의 Props 인터페이스입니다.
  */
 interface UIInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'onChange' | 'min' | 'max'> {
@@ -298,30 +312,37 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
   }, [max]);
 
   const disabledDays = React.useMemo(() => {
-    const rules: Matcher[] = [];
-    if (minDate) {
-      rules.push({ before: minDate });
-    }
-    if (maxDate) {
-      rules.push({ after: maxDate });
-    }
+    let effectiveMin = minDate;
+    let effectiveMax = maxDate;
 
-    if (autoRangeDays > 0 && selected && !Array.isArray(selected) && !(selected instanceof Date)) {
+    if (isRangeMode && autoRangeDays > 0 && selected && !Array.isArray(selected) && !(selected instanceof Date)) {
       const from = selected.from;
       const to = selected.to;
       if (from && (!to || isSelectingEnd)) {
-        const fromCopy = new Date(from);
-        fromCopy.setHours(0, 0, 0, 0);
+        const fromCopy = normalizeDate(from);
+        if (fromCopy) {
+          if (!effectiveMin || fromCopy > effectiveMin) {
+            effectiveMin = fromCopy;
+          }
 
-        rules.push({ before: fromCopy });
-
-        const maxAllowed = new Date(fromCopy);
-        maxAllowed.setDate(maxAllowed.getDate() + autoRangeDays - 1);
-        rules.push({ after: maxAllowed });
+          const rangeMax = getEffectiveMaxDate(fromCopy, autoRangeDays, maxDate);
+          if (!effectiveMax || rangeMax < effectiveMax) {
+            effectiveMax = rangeMax;
+          }
+        }
       }
     }
+
+    const rules: Matcher[] = [];
+    if (effectiveMin) {
+      rules.push({ before: effectiveMin });
+    }
+    if (effectiveMax) {
+      rules.push({ after: effectiveMax });
+    }
+
     return rules.length > 0 ? rules : undefined;
-  }, [minDate, maxDate, autoRangeDays, selected, isSelectingEnd]);
+  }, [isRangeMode, minDate, maxDate, autoRangeDays, selected, isSelectingEnd]);
   const [numericValue, setNumericValue] = React.useState(initialValue?.replace(/\D/g, '') || '');
   const [rangeInput, setRangeInput] = React.useState(() => ({
     from: rangeValue?.from ?? '',
@@ -444,6 +465,11 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
         const clickedDay = new Date(selectedDay);
         clickedDay.setHours(0, 0, 0, 0);
 
+        // min/max 범위를 벗어난 날짜는 선택 차단
+        if ((minDate && clickedDay < minDate) || (maxDate && clickedDay > maxDate)) {
+          return;
+        }
+
         const currentRangeSelected =
           selected && !Array.isArray(selected) && !(selected instanceof Date) ? selected : undefined;
 
@@ -455,10 +481,9 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
 
         // 1. 종료일 선택 단계 (시작일이 이미 존재하는 경우)
         if (shouldSelectEnd && fromDate) {
-          // 1-1. autoRangeDays 허용 범위 검사 (지정되어 있는 경우)
+          // 1-1. autoRangeDays 허용 범위 검사 (maxDate가 더 이르면 maxDate로 제한)
           if (autoRangeDays > 0) {
-            const maxAllowed = new Date(fromDate);
-            maxAllowed.setDate(maxAllowed.getDate() + autoRangeDays - 1);
+            const maxAllowed = getEffectiveMaxDate(fromDate, autoRangeDays, maxDate);
 
             // 허용 범위를 초과하거나 시작일보다 이전 날짜를 클릭한 경우 -> 새로 클릭한 날짜를 '시작일 - 빈값'으로 설정
             if (clickedDay < fromDate || clickedDay > maxAllowed) {
@@ -584,10 +609,25 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
 
     const parsedDate = parseDateFromDigits(digits);
 
+    const currentRange =
+      selected && !Array.isArray(selected) && !(selected instanceof Date)
+        ? selected
+        : { from: undefined, to: undefined };
+
     // min, max 범위 검사 추가
-    const isWithinRange = parsedDate
-      ? (!minDate || parsedDate >= minDate) && (!maxDate || parsedDate <= maxDate)
-      : true;
+    let isWithinRange = parsedDate ? (!minDate || parsedDate >= minDate) && (!maxDate || parsedDate <= maxDate) : true;
+
+    // autoRangeDays가 설정된 상태에서 종료일(to) 입력 시 시작일 ~ min(시작일 + autoRangeDays - 1, maxDate) 범위 검사
+    if (isWithinRange && part === 'to' && parsedDate && autoRangeDays > 0) {
+      const baseFrom = currentRange.from ?? parseDateFromDigits(rangeInput.from.replace(/\D/g, ''));
+      const normalizedFrom = baseFrom && isValidDate(baseFrom) ? normalizeDate(baseFrom) : undefined;
+      if (normalizedFrom) {
+        const effectiveMax = getEffectiveMaxDate(normalizedFrom, autoRangeDays, maxDate);
+        if (parsedDate < normalizedFrom || parsedDate > effectiveMax) {
+          isWithinRange = false;
+        }
+      }
+    }
 
     const isInvalid = digits.length === 8 && (!parsedDate || !isWithinRange);
     setInvalidRange((prev) => {
@@ -596,34 +636,46 @@ export const DatePickerInput = React.forwardRef<HTMLInputElement, UIInputProps>(
       return next;
     });
 
-    const currentRange =
-      selected && !Array.isArray(selected) && !(selected instanceof Date)
-        ? selected
-        : { from: undefined, to: undefined };
+    if (isInvalid) {
+      return;
+    }
 
     // 만약 시작일이 완성되었을 때의 처리
     if (part === 'from' && parsedDate && digits.length === 8 && isWithinRange) {
       const existingToDate = currentRange.to || parseDateFromDigits(rangeInput.to.replace(/\D/g, ''));
+      const isExistingToWithinAutoRange =
+        !existingToDate ||
+        !isValidDate(existingToDate) ||
+        autoRangeDays <= 0 ||
+        existingToDate <= getEffectiveMaxDate(parsedDate, autoRangeDays, maxDate);
 
-      // 1. 기존 종료일이 존재하고 시작일이 종료일보다 작거나 같은 경우: 기존 종료일 유지
-      if (existingToDate && isValidDate(existingToDate) && parsedDate <= existingToDate) {
+      // 1. 기존 종료일이 존재하고 시작일이 종료일보다 작거나 같으며 max/autoRangeDays 허용 범위 내인 경우: 기존 종료일 유지
+      if (
+        existingToDate &&
+        isValidDate(existingToDate) &&
+        parsedDate <= existingToDate &&
+        (!maxDate || existingToDate <= maxDate) &&
+        isExistingToWithinAutoRange
+      ) {
         const existingToFormatted = formatDate(existingToDate);
         setRangeInput({ from: formatted, to: existingToFormatted });
         setSelected({ from: parsedDate, to: existingToDate });
         setNumericValue(`${digits}${existingToFormatted.replace(/\D/g, '')}`);
         setInvalidRange({ from: false, to: false });
         setInvalidDate(false);
+        setIsSelectingEnd(false);
         onChange?.(existingToDate, `${formatted} ~ ${existingToFormatted}`);
         toInputRef.current?.focus();
         return;
       }
 
-      // 2. 기존 종료일이 없거나, 새 시작일이 기존 종료일보다 늦은 경우 -> 시작일만 설정하고 종료일은 비움 (시작일 - 빈값)
+      // 2. 기존 종료일이 없거나, 새 시작일이 기존 종료일보다 늦거나 허용 범위를 벗어난 경우 -> 시작일만 설정하고 종료일은 비움 (시작일 - 빈값)
       setRangeInput({ from: formatted, to: '' });
       setSelected({ from: parsedDate, to: undefined });
       setNumericValue(digits);
       setInvalidRange({ from: false, to: false });
       setInvalidDate(false);
+      setIsSelectingEnd(true);
       onChange?.(parsedDate, formatted);
       toInputRef.current?.focus();
       return;
