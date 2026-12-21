@@ -85,19 +85,9 @@ function Calendar({
     didInitRef.current = true;
   }
   const renderMonthOnlyGrid = () => {
-    // Year range: min/max 기반 연도 목록 생성 (기본: 과거 100년 ~ 미래 100년으로 전 범위 확장)
-    const minYear =
-      props.startMonth instanceof Date
-        ? props.startMonth.getFullYear()
-        : props.fromDate instanceof Date
-          ? props.fromDate.getFullYear()
-          : currentYear - 100;
-    const maxYear =
-      props.endMonth instanceof Date
-        ? props.endMonth.getFullYear()
-        : props.toDate instanceof Date
-          ? props.toDate.getFullYear()
-          : currentYear + 100;
+    // Year range: startMonth/endMonth가 명시된 경우에만 제한, 기본은 과거 100년 ~ 미래 100년 자유 이동
+    const minYear = props.startMonth instanceof Date ? props.startMonth.getFullYear() : currentYear - 100;
+    const maxYear = props.endMonth instanceof Date ? props.endMonth.getFullYear() : currentYear + 100;
     const yearOptions = Array.from({ length: Math.max(1, maxYear - minYear + 1) }, (_, i) => minYear + i);
 
     // 연도 변경 핸들러: 해당 연도에 저장된 월 복원
@@ -285,9 +275,9 @@ function Calendar({
   }
 
   const currentFullYear = today.getFullYear();
-  const resolvedStartMonth = props.startMonth ?? props.fromDate ?? new Date(currentFullYear - 100, 0, 1);
+  const resolvedStartMonth = props.startMonth ?? new Date(currentFullYear - 100, 0, 1);
 
-  const resolvedEndMonth = props.endMonth ?? props.toDate ?? new Date(currentFullYear + 100, 11, 31);
+  const resolvedEndMonth = props.endMonth ?? new Date(currentFullYear + 100, 11, 31);
 
   return (
     <div className="cp-datepicker-calendar-wrapper flex flex-col">
