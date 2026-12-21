@@ -3,6 +3,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useRef, useState } from 'react';
+import LTPA020 from '@/app/pub/pages/LTPA020';
 import { Gcol, Grow, Typo } from '@atoms';
 import { WaitDefault } from '@features/WaitDefault';
 import { useWaitQueue } from '@hooks/useWaitQueue';
@@ -30,6 +31,11 @@ const meta: Meta<typeof WaitDefault> = {
       control: 'boolean',
       description: '대기 화면 다이얼로그 열림 여부',
     },
+    status: {
+      control: 'select',
+      options: ['waiting', 'ipBlocked', 'overloaded'],
+      description: "화면 상태 유형 ('waiting': 대기중, 'ipBlocked': 아이피 접속불가, 'overloaded': 접속량 불가)",
+    },
     percent: {
       control: { type: 'range', min: 0, max: 100, step: 1 },
       description: '진행률 (0 ~ 100)',
@@ -42,10 +48,6 @@ const meta: Meta<typeof WaitDefault> = {
       control: { type: 'number', min: 0, step: 1 },
       description: '예상 대기 시간 (초 단위, hh:mm:ss 자동 변환)',
     },
-    backLabel: {
-      control: 'text',
-      description: '돌아가기 버튼 라벨',
-    },
     onBack: {
       action: 'back clicked',
       description: '돌아가기 버튼 클릭 핸들러',
@@ -57,10 +59,10 @@ const meta: Meta<typeof WaitDefault> = {
   },
   args: {
     open: true,
+    status: 'waiting',
     percent: 35,
     waitSum: 1234477,
     waitTime: 104500,
-    backLabel: '돌아가기',
   },
 };
 
@@ -68,8 +70,38 @@ export default meta;
 type Story = StoryObj<typeof WaitDefault>;
 
 export const Default: Story = {
+  name: '대기중 (Default)',
   render: (args) => (
     <LayoutDoc>
+      <LTPA020 />
+      <WaitDefault {...args} />
+    </LayoutDoc>
+  ),
+};
+
+export const IpBlocked: Story = {
+  name: '아이피 접속불가',
+  args: {
+    open: true,
+    status: 'ipBlocked',
+  },
+  render: (args) => (
+    <LayoutDoc>
+      <LTPA020 />
+      <WaitDefault {...args} />
+    </LayoutDoc>
+  ),
+};
+
+export const Overloaded: Story = {
+  name: '접속량 불가',
+  args: {
+    open: true,
+    status: 'overloaded',
+  },
+  render: (args) => (
+    <LayoutDoc>
+      <LTPA020 />
       <WaitDefault {...args} />
     </LayoutDoc>
   ),
@@ -136,49 +168,57 @@ export const PopupGateSimulation: Story = {
 
     return (
       <LayoutDoc>
-        <Gcol placement="cc" gap={4} className="h-dvh p-8">
-          <Typo tag="b" variant="heading-lg">
-            일반 페이지 (대기열 → 대상 팝업 전환 데모)
+        <LTPA020 />
+
+        {/* 시뮬레이션 제어 플로팅 패널 (LTPA020 페이지 위) */}
+        <Gcol
+          placement="ss"
+          gap={2}
+          variant="box-line"
+          className="fixed bottom-6 right-6 z-40 w-auto max-w-[36rem] p-4 shadow-lg"
+        >
+          <Typo tag="b" variant="heading-sm">
+            대기열 → 대상 팝업 전환 데모
           </Typo>
-          <Typo variant="body-md">{statusMessage}</Typo>
+          <Typo variant="body-sm">{statusMessage}</Typo>
           <Grow gap={2}>
-            <Button variant="contained" size="xl" onClick={handleOpenHeavyPopup}>
-              시간이 오래 걸리는 팝업 열기 (10초 시뮬레이션)
+            <Button variant="contained" size="lg" onClick={handleOpenHeavyPopup}>
+              시간이 오래 걸리는 팝업 열기 (10초)
             </Button>
           </Grow>
-
-          {/* 1단계: 대기열 화면 (대기 완료 또는 취소 시 자동 종료) */}
-          <WaitDefault {...waitQueue.waitProps} />
-
-          {/* 2단계: 대기 완료 후 노출되는 실제 대상 팝업 */}
-          <Dialog open={targetPopupOpen} onOpenChange={setTargetPopupOpen}>
-            <DialogContent size="md">
-              <DialogHeader>
-                <DialogTitle title="대상 팝업 화면" scrid="LTPZ000" />
-              </DialogHeader>
-              <DialogSection className="py-6">
-                <Gcol placement="ss" gap={2}>
-                  <Typo tag="b" variant="heading-md">
-                    대기열 처리가 완료되었습니다.
-                  </Typo>
-                  <Typo variant="body-md">WaitDefault가 닫히고 실제 업무 팝업이 정상적으로 표시되었습니다.</Typo>
-                </Gcol>
-              </DialogSection>
-              <DialogFooter>
-                <DialogFooterArea>
-                  <Grow />
-                  <Grow>
-                    <DialogClose asChild>
-                      <Button variant="contained" size="xl">
-                        확인
-                      </Button>
-                    </DialogClose>
-                  </Grow>
-                </DialogFooterArea>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
         </Gcol>
+
+        {/* 1단계: 대기열 화면 (대기 완료 또는 취소 시 자동 종료) */}
+        <WaitDefault {...waitQueue.waitProps} />
+
+        {/* 2단계: 대기 완료 후 노출되는 실제 대상 팝업 */}
+        <Dialog open={targetPopupOpen} onOpenChange={setTargetPopupOpen}>
+          <DialogContent size="md">
+            <DialogHeader>
+              <DialogTitle title="대상 팝업 화면" scrid="LTPZ000" />
+            </DialogHeader>
+            <DialogSection className="py-6">
+              <Gcol placement="ss" gap={2}>
+                <Typo tag="b" variant="heading-md">
+                  대기열 처리가 완료되었습니다.
+                </Typo>
+                <Typo variant="body-md">WaitDefault가 닫히고 실제 업무 팝업이 정상적으로 표시되었습니다.</Typo>
+              </Gcol>
+            </DialogSection>
+            <DialogFooter>
+              <DialogFooterArea>
+                <Grow />
+                <Grow>
+                  <DialogClose asChild>
+                    <Button variant="contained" size="xl">
+                      확인
+                    </Button>
+                  </DialogClose>
+                </Grow>
+              </DialogFooterArea>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </LayoutDoc>
     );
   },

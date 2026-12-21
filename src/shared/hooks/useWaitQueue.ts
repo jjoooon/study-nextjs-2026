@@ -4,10 +4,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { WaitDefaultProps } from '@features/WaitDefault';
+import type { WaitDefaultProps, WaitDefaultStatus } from '@features/WaitDefault';
 import useMounted from '@hooks/useMounted';
 
 export interface WaitQueueSnapshot {
+  /** 대기 화면 상태 유형 ('waiting' | 'ipBlocked' | 'overloaded') */
+  status?: WaitDefaultStatus;
   /** 진행률 (0 ~ 100) */
   percent: number;
   /** 대기자 수 */
@@ -18,7 +20,12 @@ export interface WaitQueueSnapshot {
   completed?: boolean;
 }
 
-export type WaitQueueState = Pick<WaitQueueSnapshot, 'percent' | 'waitSum' | 'waitTime'>;
+export type WaitQueueState = {
+  status: WaitDefaultStatus;
+  percent: number;
+  waitSum: number;
+  waitTime: number;
+};
 
 export interface UseWaitQueueOptions {
   /**
@@ -53,6 +60,8 @@ export interface UseWaitQueueOptions {
 export interface UseWaitQueueReturn {
   /** 대기 화면 열림 여부 */
   open: boolean;
+  /** 대기 화면 상태 유형 */
+  status: WaitDefaultStatus;
   /** 진행률 (0 ~ 100) */
   percent: number;
   /** 대기자 수 */
@@ -68,10 +77,11 @@ export interface UseWaitQueueReturn {
   /** 대기 취소 처리 (진행 중 요청 중단, 대기 화면 닫기 및 onCancel 호출) */
   cancel: () => void;
   /** `<WaitDefault {...waitProps} />` 형태로 바로 전달 가능한 props 객체 */
-  waitProps: Pick<WaitDefaultProps, 'open' | 'percent' | 'waitSum' | 'waitTime' | 'onBack'>;
+  waitProps: Pick<WaitDefaultProps, 'open' | 'status' | 'percent' | 'waitSum' | 'waitTime' | 'onBack'>;
 }
 
 const DEFAULT_WAIT_STATE: WaitQueueState = {
+  status: 'waiting',
   percent: 0,
   waitSum: 0,
   waitTime: 0,
@@ -97,6 +107,7 @@ export function useWaitQueue({
 }: UseWaitQueueOptions = {}): UseWaitQueueReturn {
   const [open, setOpen] = useState<boolean>(false);
   const [state, setState] = useState<WaitQueueState>(() => ({
+    status: initialState?.status ?? DEFAULT_WAIT_STATE.status,
     percent: initialState?.percent ?? DEFAULT_WAIT_STATE.percent,
     waitSum: initialState?.waitSum ?? DEFAULT_WAIT_STATE.waitSum,
     waitTime: initialState?.waitTime ?? DEFAULT_WAIT_STATE.waitTime,
@@ -139,17 +150,25 @@ export function useWaitQueue({
 
   const update = useCallback(
     (snapshot: Partial<WaitQueueSnapshot>) => {
+      const nextStatus = snapshot.status;
       setState((prev) => ({
+        status: nextStatus ?? prev.status,
         percent: snapshot.percent ?? prev.percent,
         waitSum: snapshot.waitSum ?? prev.waitSum,
         waitTime: snapshot.waitTime ?? prev.waitTime,
       }));
 
+      if (nextStatus === 'ipBlocked' || nextStatus === 'overloaded') {
+        sessionIdRef.current += 1;
+        clearPolling();
+        return;
+      }
+
       if (snapshot.completed || (snapshot.percent !== undefined && snapshot.percent >= 100)) {
         complete();
       }
     },
-    [complete]
+    [clearPolling, complete]
   );
 
   const start = useCallback(
@@ -157,13 +176,17 @@ export function useWaitQueue({
       clearPolling();
       const sessionId = ++sessionIdRef.current;
       const baseState = callbacksRef.current.initialState;
+      const initialStatus = initialOverride?.status ?? baseState?.status ?? DEFAULT_WAIT_STATE.status;
 
       setState({
+        status: initialStatus,
         percent: initialOverride?.percent ?? baseState?.percent ?? DEFAULT_WAIT_STATE.percent,
         waitSum: initialOverride?.waitSum ?? baseState?.waitSum ?? DEFAULT_WAIT_STATE.waitSum,
         waitTime: initialOverride?.waitTime ?? baseState?.waitTime ?? DEFAULT_WAIT_STATE.waitTime,
       });
       setOpen(true);
+
+      if (initialStatus !== 'waiting') return;
 
       const activeFetcher = callbacksRef.current.fetcher;
       if (!activeFetcher) return;
@@ -178,11 +201,18 @@ export function useWaitQueue({
           const snapshot = await activeFetcher(controller.signal);
           if (sessionIdRef.current !== sessionId || controller.signal.aborted) return;
 
+          const resolvedStatus = snapshot.status ?? 'waiting';
           setState({
+            status: resolvedStatus,
             percent: snapshot.percent,
             waitSum: snapshot.waitSum,
             waitTime: snapshot.waitTime,
           });
+
+          if (resolvedStatus !== 'waiting') {
+            clearPolling();
+            return;
+          }
 
           if (snapshot.completed || snapshot.percent >= 100) {
             complete();
@@ -214,19 +244,21 @@ export function useWaitQueue({
     }
   );
 
-  const waitProps = useMemo<Pick<WaitDefaultProps, 'open' | 'percent' | 'waitSum' | 'waitTime' | 'onBack'>>(
+  const waitProps = useMemo<Pick<WaitDefaultProps, 'open' | 'status' | 'percent' | 'waitSum' | 'waitTime' | 'onBack'>>(
     () => ({
       open,
+      status: state.status,
       percent: state.percent,
       waitSum: state.waitSum,
       waitTime: state.waitTime,
       onBack: cancel,
     }),
-    [open, state.percent, state.waitSum, state.waitTime, cancel]
+    [open, state.status, state.percent, state.waitSum, state.waitTime, cancel]
   );
 
   return {
     open,
+    status: state.status,
     percent: state.percent,
     waitSum: state.waitSum,
     waitTime: state.waitTime,
@@ -237,4 +269,3 @@ export function useWaitQueue({
     waitProps,
   };
 }
-
