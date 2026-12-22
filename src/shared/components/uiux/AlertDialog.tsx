@@ -23,6 +23,17 @@ const AlertDialogIdContext = React.createContext<string | null>(null);
 // AlertDialog / Dialog 공유 z-index 시작 Base 값 (100부터 순차적으로 +1씩 부여)
 const DEFAULT_ALERT_DIALOG_Z_INDEX = 100;
 
+// AlertDialog 내부 포커스 루프 대상 셀렉터
+const ALERT_DIALOG_FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled]):not([type="hidden"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+  '[contenteditable="true"]',
+].join(', ');
+
 function AlertDialog({
   open: openProp,
   defaultOpen,
@@ -76,6 +87,7 @@ function AlertDialogOverlay({
   className,
   style,
   disableMotion = false,
+  onMouseDown,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Overlay> & {
   disableMotion?: boolean;
@@ -84,6 +96,11 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       style={style}
+      onMouseDown={(e) => {
+        onMouseDown?.(e);
+        // 배경(딤) 클릭 시 내부 버튼(확인/취소 등)의 포커스가 빠지지 않도록 방지
+        e.preventDefault();
+      }}
       className={cn(
         'cp-alertdialog-overlay fixed inset-0 bg-black/60',
         disableMotion
@@ -122,6 +139,54 @@ function AlertDialogContent({
       }),
     [alertDialogId]
   );
+
+  // Tab / Shift+Tab 포커스 루프
+  // Radix FocusScope의 버블링 onKeyDown과 이중 실행되지 않도록 document 캡처 단계에서 직접 처리
+  React.useEffect(() => {
+    if (!containerNode) return;
+
+    const handleTabCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return;
+
+      // 최상위 다이얼로그일 때만 동작 (중첩 팝업 간섭 방지)
+      const topId = getTopOpenDialogId();
+      if (alertDialogId && topId !== null && topId !== alertDialogId) return;
+
+      const focusables = Array.from(
+        containerNode.querySelectorAll<HTMLElement>(ALERT_DIALOG_FOCUSABLE_SELECTOR)
+      ).filter((el) => {
+        if (el.tabIndex < 0) return false;
+        if (el.getAttribute('aria-hidden') === 'true') return false;
+        const computed = window.getComputedStyle(el);
+        if (computed.display === 'none' || computed.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+      });
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+
+      if (focusables.length === 0) return;
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      const currentIndex = activeEl ? focusables.indexOf(activeEl) : -1;
+
+      if (currentIndex === -1) {
+        (e.shiftKey ? focusables[focusables.length - 1] : focusables[0])?.focus();
+        return;
+      }
+
+      const nextIndex = e.shiftKey
+        ? (currentIndex - 1 + focusables.length) % focusables.length
+        : (currentIndex + 1) % focusables.length;
+
+      focusables[nextIndex]?.focus();
+    };
+
+    document.addEventListener('keydown', handleTabCapture, true);
+    return () => {
+      document.removeEventListener('keydown', handleTabCapture, true);
+    };
+  }, [containerNode, alertDialogId]);
 
   const showOverlay = openCount <= 1 || alertDialogId === topOpenDialogId;
   const disableOverlayMotion = openCount > 1;

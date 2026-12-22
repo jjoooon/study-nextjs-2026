@@ -160,12 +160,22 @@ export function ConfirmDialog({
   const [isLoading, setIsLoading] = React.useState(false);
   const confirmButtonRef = React.useRef<HTMLButtonElement>(null);
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null);
+  const lastFocusedButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const isSelectingDescriptionRef = React.useRef(false);
+
+  const restoreButtonFocus = React.useCallback(() => {
+    const candidates = [lastFocusedButtonRef.current, confirmButtonRef.current, cancelButtonRef.current];
+    const target = candidates.find((btn): btn is HTMLButtonElement => !!btn && btn.isConnected && !btn.disabled);
+    target?.focus();
+  }, []);
 
   const handleOpenAutoFocus = (e: Event) => {
     e.preventDefault();
     if (confirmButtonRef.current) {
+      lastFocusedButtonRef.current = confirmButtonRef.current;
       confirmButtonRef.current.focus();
     } else if (cancelButtonRef.current) {
+      lastFocusedButtonRef.current = cancelButtonRef.current;
       cancelButtonRef.current.focus();
     }
   };
@@ -252,10 +262,89 @@ export function ConfirmDialog({
     resolve?.(alertMode ? undefined : false);
   };
 
+  // 다이얼로그 빈 영역(헤더/여백 등) 클릭 시 버튼 포커스가 빠지지 않도록 방지
+  const handleContentMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (!target) return;
+
+    // 본문 영역 클릭 시 텍스트 드래그 선택을 방해하지 않되, 단순 클릭이면 mouseup 시 포커스 복원
+    if (
+      target.closest('[data-slot="alert-dialog-description"]') &&
+      !target.closest('button, a, input, select, textarea, [contenteditable="true"]')
+    ) {
+      isSelectingDescriptionRef.current = true;
+      window.addEventListener(
+        'mouseup',
+        () => {
+          isSelectingDescriptionRef.current = false;
+          const selection = window.getSelection();
+          if (!selection || selection.isCollapsed || !selection.toString()) {
+            restoreButtonFocus();
+          }
+        },
+        { once: true }
+      );
+      return;
+    }
+
+    // 버튼이나 인터랙티브 요소 클릭은 기본 동작 유지
+    if (target.closest('button, a, input, select, textarea, [contenteditable="true"]')) {
+      return;
+    }
+
+    e.preventDefault();
+  };
+
+  // 취소/확인 버튼에서 포커스가 비-인터랙티브 영역으로 이탈했을 때 자동 복원
+  const handleButtonBlur = (e: React.FocusEvent<HTMLButtonElement>) => {
+    const currentContent = e.currentTarget.closest('[data-slot="alert-dialog-content"]');
+    const nextTarget = e.relatedTarget as HTMLElement | null;
+
+    // 취소 <-> 확인 버튼 간 이동은 정상 허용
+    if (nextTarget === confirmButtonRef.current || nextTarget === cancelButtonRef.current) {
+      return;
+    }
+
+    // 본문 내부 인터랙티브 요소나 다른 중첩 다이얼로그로 이동한 경우는 허용
+    if (nextTarget) {
+      const nextDialog = nextTarget.closest('[data-slot="dialog-content"], [data-slot="alert-dialog-content"]');
+      if (nextDialog && nextDialog !== currentContent) {
+        return;
+      }
+      if (
+        currentContent?.contains(nextTarget) &&
+        nextTarget.closest('button, a, input, select, textarea, [contenteditable="true"]')
+      ) {
+        return;
+      }
+    }
+
+    window.requestAnimationFrame(() => {
+      if (!currentContent?.isConnected || !document.hasFocus() || isSelectingDescriptionRef.current) return;
+
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl === confirmButtonRef.current || activeEl === cancelButtonRef.current) return;
+
+      // 다른 중첩 다이얼로그가 활성화된 경우 포커스를 빼앗지 않음
+      const activeDialog = activeEl?.closest('[data-slot="dialog-content"], [data-slot="alert-dialog-content"]');
+      if (activeDialog && activeDialog !== currentContent) return;
+
+      // 텍스트 드래그 선택 중이면 방해하지 않음
+      const selection = window.getSelection();
+      if (selection && !selection.isCollapsed && selection.toString()) return;
+
+      restoreButtonFocus();
+    });
+  };
+
   return (
     <AlertDialog {...dialogProps}>
       {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
-      <AlertDialogContent onOpenAutoFocus={handleOpenAutoFocus} onEscapeKeyDown={handleEscapeKeyDown}>
+      <AlertDialogContent
+        onOpenAutoFocus={handleOpenAutoFocus}
+        onEscapeKeyDown={handleEscapeKeyDown}
+        onMouseDown={handleContentMouseDown}
+      >
         <AlertDialogHeader>
           {title && <AlertDialogTitle>{title}</AlertDialogTitle>}
           {description ? (
@@ -271,7 +360,14 @@ export function ConfirmDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           {showCancel && (
-            <AlertDialogCancel ref={cancelButtonRef} onClick={handleCancel}>
+            <AlertDialogCancel
+              ref={cancelButtonRef}
+              onFocus={() => {
+                lastFocusedButtonRef.current = cancelButtonRef.current;
+              }}
+              onBlur={handleButtonBlur}
+              onClick={handleCancel}
+            >
               {cancelLabel}
             </AlertDialogCancel>
           )}
@@ -284,6 +380,10 @@ export function ConfirmDialog({
                   ? 'border-(--color-danger-50) bg-(--color-gray-0) text-(--color-danger-50) hover:bg-(--color-danger-5) hover:border-dashed hover:border-(--color-danger-50)'
                   : undefined
               }
+              onFocus={() => {
+                lastFocusedButtonRef.current = confirmButtonRef.current;
+              }}
+              onBlur={handleButtonBlur}
               onClick={handleConfirm}
             >
               {isLoading ? 'Processing...' : confirmLabel}
