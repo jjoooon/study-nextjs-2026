@@ -191,15 +191,15 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, UINativeSelectProps>(
           ? 'hover:border-[var(--color-warning-70)]'
           : 'hover:border-[var(--color-input-border-hover)]';
     const focusStyle = isDisabled
-      ? ''
-      : `${
+      ? 'outline-none'
+      : cn(
+          'outline-none focus:outline-[0.2rem] focus:outline-solid focus:outline-offset-[-0.2rem]',
           isInvalid || isErrorActive
-            ? 'focus:border-[var(--color-danger-50)] focus:ring-[var(--color-danger-5)]'
+            ? 'focus:outline-[var(--color-danger-50)] focus-visible:outline-[0.1rem] focus-visible:outline-dashed focus-visible:outline-offset-[-0.1rem] focus-visible:outline-white'
             : required
-          // ? 'focus:border-[#006ff2] focus:ring-1 focus:ring-[#006ff2]'
-          // : 'focus:border-[#006ff2] focus:ring-1 focus:ring-[#006ff2]'
-        } 
-      focus:outline-none`;
+              ? 'focus:outline-[var(--color-warning-70)]'
+              : 'focus:outline-[var(--color-input-border-hover)]'
+        );
     const readonlyStyle = readOnly ? 'bg-[var(--color-input-surface-disabled)] opacity-100' : '';
     const disabledStyle = isDisabled ? 'disabled:bg-[var(--color-input-surface-disabled)] disabled:opacity-100' : '';
     const disabledStyle2 = isDisabled ? 'disabled:opacity-100 !border-0 !p-0 !w-auto' : '';
