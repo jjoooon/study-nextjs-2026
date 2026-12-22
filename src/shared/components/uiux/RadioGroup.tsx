@@ -99,10 +99,14 @@ const RadioGroupContext = React.createContext<{
 });
 
 const radioGroupItemVariants = cva(
-  `transition-colors 
-  focus:outline-none 
-  focus-visible:ring-1 
-  focus-visible:ring-ring 
+  `peer transition-[color,background-color,border-color] 
+  outline-none
+  focus-visible:outline-[0.1rem]
+  focus-visible:outline-dashed
+  focus-visible:outline-offset-[-0.1rem]
+  focus-visible:z-20
+  focus-visible:underline
+  focus-visible:underline-offset-3
   disabled:cursor-not-allowed 
   disabled:opacity-100 
   disabled:border-[var(--color-gray-15)] 
@@ -121,7 +125,7 @@ const radioGroupItemVariants = cva(
           'rounded-[0.4rem] border border-[var(--color-border-gray-light)] bg-white font-normal leading-normal text-black data-[required=true]:bg-[var(--color-input-surface-highlight)] data-[required=true]:border-[var(--color-input-border-highlight)] data-[invalid]:text-[var(--color-text-danger)] data-[invalid]:bg-[var(--color-input-surface-error)] data-[invalid]:border-[var(--color-input-border-error)] disabled:data-[state=checked]:text-[var(--color-gray-30)] disabled:data-[state=checked]:shadow-none',
         chipBox:
           'rounded-full border border-[var(--color-gray-20)] bg-[var(--color-gray-0)] font-normal leading-normal text-[var(--color-gray-100)] whitespace-nowrap px-1 text-[1.3rem] tracking-[-0.042rem] w-auto data-[state=checked]:bg-[var(--color-primary-50)] data-[state=checked]:text-[#FFF] data-[state=checked]:border-[#ff6135] ',
-        folderTab: `h-[3.2rem] px-[1.6rem] text-[1.3rem] font-bold leading-normal tracking-[-0.04rem] inline-flex items-center justify-center select-none transition-all
+        folderTab: `h-[3.2rem] px-[1.6rem] text-[1.3rem] font-bold leading-normal tracking-[-0.04rem] inline-flex items-center justify-center select-none
         rounded-t-[0.4rem] rounded-b-none -mr-px relative z-0
         bg-white text-[var(--color-gray-90,#222)]
         border-t border-l border-r border-[var(--color-border-gray-light,#d8d8d8)]
@@ -133,7 +137,7 @@ const radioGroupItemVariants = cva(
         data-[state=checked]:border-r-[0.1rem]! data-[state=checked]:border-r-[var(--color-primary-50,#ff5c2e)]!
         data-[state=checked]:border-b-[0.1rem]! data-[state=checked]:border-b-white!
         data-[state=checked]:-mb-[0.1rem]! data-[state=checked]:z-10!`,
-        tab: `h-[3.2rem] px-[1.6rem] text-[1.3rem] font-bold leading-normal tracking-[-0.04rem] inline-flex items-center justify-center select-none transition-all
+        tab: `h-[3.2rem] px-[1.6rem] text-[1.3rem] font-bold leading-normal tracking-[-0.04rem] inline-flex items-center justify-center select-none
         rounded-t-[0.4rem] rounded-b-none -mr-px relative z-0
         bg-white text-[var(--color-gray-90,#222)]
         border-t border-l border-r border-[var(--color-border-gray-light,#d8d8d8)]
@@ -145,7 +149,7 @@ const radioGroupItemVariants = cva(
         data-[state=checked]:border-r-[0.1rem]! data-[state=checked]:border-r-[var(--color-primary-50,#ff5c2e)]!
         data-[state=checked]:border-b-[0.1rem]! data-[state=checked]:border-b-white!
         data-[state=checked]:-mb-[0.1rem]! data-[state=checked]:z-10!`,
-        tabBadge: `h-[2.6rem] rounded-full border-transparent bg-[var(--color-gray-10)] px-[1rem] py-[0.4rem] text-[1.2rem] font-bold leading-normal tracking-[-0.05rem] text-[#000] inline-flex items-center gap-1 transition-all select-none
+        tabBadge: `h-[2.6rem] rounded-full border-transparent bg-[var(--color-gray-10)] px-[1rem] py-[0.4rem] text-[1.2rem] font-bold leading-normal tracking-[-0.05rem] text-[#000] inline-flex items-center gap-1 select-none
         data-[state=checked]:border-transparent! data-[state=checked]:bg-[#1f2429]! data-[state=checked]:text-white!`,
         none: '',
       },
@@ -160,11 +164,16 @@ const radioGroupItemVariants = cva(
         auto: 'w-auto',
       },
       color: {
-        primary: 'border-[var(--color-border-gray-light)] hover:border-[var(--color-element-primary)]',
-        info: 'border-[var(--color-border-gray-light)] hover:border-[#006ff2]',
+        primary:
+          'border-[var(--color-border-gray-light)] hover:border-[var(--color-element-primary)] focus-visible:outline-[var(--color-element-primary)]',
+        info: 'border-[var(--color-border-gray-light)] hover:border-[#006ff2] focus-visible:outline-[#006ff2]',
       },
     },
     compoundVariants: [
+      {
+        variant: ['button', 'noCheckButton', 'chipBox', 'tab', 'folderTab', 'tabBadge'],
+        className: 'data-[state=checked]:focus-visible:outline-white',
+      },
       {
         variant: 'default',
         size: 'lg',
@@ -652,7 +661,7 @@ const RadioGroupItem = React.forwardRef<
               ? 'relative whitespace-normal'
               : 'relative whitespace-nowrap',
             isError &&
-              'bg-[var(--color-input-surface-error)]! border-[var(--color-input-border-error)]! border-[0.2rem]!',
+              'bg-[var(--color-input-surface-error)]! border-[var(--color-input-border-error)]! border-[0.2rem]! focus-visible:outline-[var(--color-input-border-error)]!',
             isRequired && !isDisabled && 'data-[state=checked]:border-[var(--color-input-border-highlight)]',
             isButton && resolvedSize !== 'xl' && 'pl-[2.2rem]',
             className
@@ -708,7 +717,7 @@ const RadioGroupItem = React.forwardRef<
           <label
             htmlFor={radioId}
             className={cn(
-              'text-[1.3rem] font-normal cursor-pointer select-none tracking-[-0.05rem]',
+              'text-[1.3rem] font-normal cursor-pointer select-none tracking-[-0.05rem] peer-focus-visible:underline peer-focus-visible:underline-offset-3',
               isError && 'text-[var(--color-text-danger)]',
               groupLabelClassName,
               labelClassName

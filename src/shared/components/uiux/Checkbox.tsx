@@ -218,6 +218,11 @@ function Checkbox({
     info: 'text-[var(--color-element-information)]',
     secondary: 'text-[var(--color-secondary-90)]',
   };
+  const focusOutlineColorStyles = {
+    primary: 'focus-visible:outline-[var(--color-primary-50)]',
+    info: 'focus-visible:outline-[var(--color-information-50)]',
+    secondary: 'focus-visible:outline-[var(--color-secondary-50)]',
+  };
   const uncheckedIconColor = 'text-[var(--color-gray-30)]';
 
   // controlled/ uncontrolled 공용 상태 처리
@@ -242,9 +247,17 @@ function Checkbox({
   if (isText) {
     const checkedColor =
       color === 'info' ? 'text-[var(--color-information-50, #006ff2)]' : 'text-[var(--color-primary-50)]';
+    const textFocusOutlineColor =
+      color === 'info'
+        ? 'has-[:focus-visible]:outline-[var(--color-information-50)]'
+        : color === 'secondary'
+          ? 'has-[:focus-visible]:outline-[var(--color-secondary-50)]'
+          : 'has-[:focus-visible]:outline-[var(--color-primary-50)]';
 
     const labelClass = [
-      'text-[1.3rem] font-normal select-none cursor-pointer tracking-[-0.05rem] underline underline-offset-4',
+      'relative inline-block text-[1.3rem] font-normal select-none cursor-pointer tracking-[-0.05rem] underline underline-offset-4',
+      'has-[:focus-visible]:outline-[0.1rem] has-[:focus-visible]:outline-dashed has-[:focus-visible]:outline-offset-[0.2rem]',
+      textFocusOutlineColor,
       checkedState === true && `underline underline-offset-4 font-bold! ${checkedColor}`,
     ]
       .filter(Boolean)
@@ -254,7 +267,13 @@ function Checkbox({
       <div className="relative w-fit">
         <label
           htmlFor={checkboxId}
-          className={cn(labelClass, hasErrorState && 'text-[var(--color-text-danger)]', className, labelClassName)}
+          className={cn(
+            labelClass,
+            hasErrorState &&
+              'text-[var(--color-text-danger)] has-[:focus-visible]:outline-[var(--color-input-border-error)]!',
+            className,
+            labelClassName
+          )}
         >
           <CheckboxPrimitive.Root
             data-slot="checkbox"
@@ -267,7 +286,7 @@ function Checkbox({
             aria-describedby={hasErrorState && showErrorMsg ? errorId : undefined}
             checked={checkedState}
             onCheckedChange={handleChange}
-            className="hidden"
+            className="sr-only"
             {...restProps}
           />
           {children}
@@ -296,8 +315,14 @@ function Checkbox({
         checked={checkedState}
         onCheckedChange={handleChange}
         className={cn(
-          'cp-checkbox',
-          `shrink-0 transition-none outline-none tracking-[-0.05rem] 
+          'cp-checkbox peer group',
+          `shrink-0 transition-none outline-none tracking-[-0.05rem]
+          focus-visible:outline-[0.1rem]
+          focus-visible:outline-dashed
+          focus-visible:outline-offset-[-0.1rem]
+          focus-visible:z-20
+          focus-visible:underline
+          focus-visible:underline-offset-3
 
           data-[required=true]:bg-[var(--color-warning-10)] 
           data-[required=true]:border-[var(--color-warning-30)] 
@@ -306,6 +331,7 @@ function Checkbox({
           data-[invalid=true]:bg-[var(--color-input-surface-error)]! 
           data-[invalid=true]:border-[var(--color-input-border-error)]! 
           data-[invalid=true]:border-[0.2rem]! 
+          data-[invalid=true]:focus-visible:outline-[var(--color-input-border-error)]!
 
           disabled:cursor-not-allowed 
           disabled:bg-[var(--color-gray-10)] 
@@ -314,6 +340,9 @@ function Checkbox({
           disabled:data-[state=checked]:border-[var(--color-gray-20)] 
           disabled:data-[state=checked]:text-[var(--color-gray-30)] 
           [state=checked]:shadow-[0_0.1rem_0.1rem_0_rgba(255,92,46,0.20)]`,
+
+          focusOutlineColorStyles[color],
+          !isFavorite && 'data-[state=checked]:focus-visible:outline-white',
 
           isDefaultMd && 'translate-y-[0.1rem]',
           isFavorite && 'border-0 bg-transparent shadow-none',
@@ -352,7 +381,13 @@ function Checkbox({
             )}
           />
         ) : isButton || isChipBox ? (
-          <Grow className={cn('tracking-[-0.05rem]', size === 'sm' ? 'gap-0' : 'gap-0')} placement="sc">
+          <Grow
+            className={cn(
+              'tracking-[-0.05rem] group-focus-visible:underline group-focus-visible:underline-offset-3',
+              size === 'sm' ? 'gap-0' : 'gap-0'
+            )}
+            placement="sc"
+          >
             {icon && variant !== 'noCheckButton' && isButton && (
               <span
                 aria-hidden="true"
@@ -389,7 +424,7 @@ function Checkbox({
         <label
           htmlFor={checkboxId}
           className={cn(
-            'text-[1.3rem] font-normal cursor-pointer select-none tracking-[-0.05rem]',
+            'text-[1.3rem] font-normal cursor-pointer select-none tracking-[-0.05rem] peer-focus-visible:underline peer-focus-visible:underline-offset-3',
             hasErrorState && 'text-[var(--color-text-danger)]',
             labelClassName
           )}
