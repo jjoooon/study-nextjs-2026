@@ -129,6 +129,13 @@ type ConfirmDialogProps = {
    */
   alertMode?: boolean;
   /**
+   * ESC 키 입력으로 다이얼로그를 닫을 수 있는지 여부
+   * - true: ESC 키를 누르면 다이얼로그가 닫힘
+   * - false: ESC 키로 닫히지 않음
+   * @default true
+   */
+  closeOnEscape?: boolean;
+  /**
    * Promise 기반 호출을 지원하기 위한 resolve 함수 (DialogRenderer 연동용)
    */
   resolve?: (result?: unknown) => void;
@@ -147,6 +154,7 @@ export function ConfirmDialog({
   onCancel,
   trigger,
   alertMode = false,
+  closeOnEscape = true,
   resolve,
 }: ConfirmDialogProps) {
   const [isLoading, setIsLoading] = React.useState(false);
@@ -202,10 +210,52 @@ export function ConfirmDialog({
     closeDialog();
   };
 
+  // ESC 키 입력 핸들러
+  // - 버튼이 1개일 때(기본 alert 등): ESC와 Enter 모두 해당 버튼 클릭과 동일하게 동작
+  // - 버튼이 2개일 때(confirm): ESC는 취소 동작과 동일하게 처리
+  const handleEscapeKeyDown = (e: KeyboardEvent) => {
+    if (!closeOnEscape || isLoading) {
+      e.preventDefault();
+      return;
+    }
+
+    // 확인 버튼만 1개 있는 경우: Enter(확인 버튼 클릭)와 동일하게 동작
+    if (showConfirm && !showCancel) {
+      e.preventDefault();
+      if (confirmButtonRef.current) {
+        confirmButtonRef.current.click();
+      } else {
+        void handleConfirm();
+      }
+      return;
+    }
+
+    // 취소 버튼만 1개 있는 경우: Enter(취소 버튼 클릭)와 동일하게 동작
+    if (!showConfirm && showCancel) {
+      e.preventDefault();
+      if (cancelButtonRef.current) {
+        cancelButtonRef.current.click();
+      } else {
+        handleCancel();
+      }
+      return;
+    }
+
+    // 버튼이 2개(확인/취소)인 경우: confirm 취소 동작과 동일
+    if (showConfirm && showCancel) {
+      onCancel?.();
+      resolve?.(false);
+      return;
+    }
+
+    // 버튼이 없는 경우: 단순 닫기
+    resolve?.(alertMode ? undefined : false);
+  };
+
   return (
     <AlertDialog {...dialogProps}>
       {trigger ? <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger> : null}
-      <AlertDialogContent onOpenAutoFocus={handleOpenAutoFocus}>
+      <AlertDialogContent onOpenAutoFocus={handleOpenAutoFocus} onEscapeKeyDown={handleEscapeKeyDown}>
         <AlertDialogHeader>
           {title && <AlertDialogTitle>{title}</AlertDialogTitle>}
           {description ? (

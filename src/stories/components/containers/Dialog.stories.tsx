@@ -82,6 +82,9 @@ const meta: Meta<DialogContentProps> = {
                 <li>
                   <b>showCloseButton</b>으로 우측 상단 닫기 버튼 표시 여부를 제어합니다.
                 </li>
+                <li>
+                  <b>closeOnEscape</b>로 ESC 키 입력 시 다이얼로그 닫기 허용 여부를 제어합니다. (기본값: true)
+                </li>
               </ul>
             </div>
 
@@ -192,6 +195,11 @@ import { Button } from '@uiux/Button';
         '어두운 백드롭 딤 오버레이 타입 (dark: 반투명 검정, transparent: 클릭 차단용 투명, none: 오버레이 없음)',
       table: { category: 'prop', defaultValue: { summary: "'dark'" } },
     },
+    closeOnEscape: {
+      control: 'boolean',
+      description: 'ESC 키 입력으로 다이얼로그 닫기 허용 여부',
+      table: { category: 'prop', defaultValue: { summary: 'true' } },
+    },
     zIndex: { table: { disable: true } },
     overlayClassName: { table: { disable: true } },
     showCloseButton: { table: { disable: true } },
@@ -208,6 +216,7 @@ import { Button } from '@uiux/Button';
     resizable: true,
     defaultPosition: { x: 0, y: 0 },
     size: 'md',
+    closeOnEscape: true,
   },
 };
 

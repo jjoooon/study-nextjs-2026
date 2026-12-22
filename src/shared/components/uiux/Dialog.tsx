@@ -615,6 +615,7 @@ type DialogContextValue = {
   isIframe?: boolean;
   autoFocus?: boolean;
   allowOverflowDrag?: boolean;
+  closeOnEscape?: boolean;
 };
 
 const DialogDepthContext = React.createContext<DialogContextValue>({
@@ -636,6 +637,7 @@ const DialogDepthContext = React.createContext<DialogContextValue>({
   isIframe: false,
   autoFocus: false,
   allowOverflowDrag: false,
+  closeOnEscape: true,
 });
 
 type DialogSizeContextValue = {
@@ -739,6 +741,13 @@ interface DialogProps extends React.ComponentPropsWithoutRef<typeof DialogPrimit
    * @default false
    */
   allowOverflowDrag?: boolean;
+  /**
+   * ESC 키 입력으로 다이얼로그를 닫을 수 있는지 여부
+   * - true: ESC 키를 누르면 다이얼로그가 닫힘
+   * - false: ESC 키로 닫히지 않음
+   * @default true
+   */
+  closeOnEscape?: boolean;
 }
 
 /**
@@ -766,6 +775,7 @@ function Dialog({
   isIframe: isIframeProp,
   autoFocus = false,
   allowOverflowDrag = true,
+  closeOnEscape = true,
   ...props
 }: DialogProps) {
   const parentDialogContext = React.useContext(DialogDepthContext);
@@ -922,6 +932,7 @@ function Dialog({
         isIframe: isIframeEnv,
         autoFocus,
         allowOverflowDrag,
+        closeOnEscape,
       }}
     >
       <DialogPrimitive.Root
@@ -1280,6 +1291,13 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
    * @default false
    */
   allowOverflowDrag?: boolean;
+  /**
+   * ESC 키 입력으로 다이얼로그를 닫을 수 있는지 여부
+   * - true: ESC 키를 누르면 다이얼로그가 닫힘
+   * - false: ESC 키로 닫히지 않음
+   * @default true
+   */
+  closeOnEscape?: boolean;
 }
 
 /**
@@ -1321,6 +1339,7 @@ function DialogContent({
   alignOffset,
   onPointerDownOutside,
   onInteractOutside,
+  onEscapeKeyDown,
   minimized,
   dim = 'dark',
   iframeHeight,
@@ -1330,6 +1349,7 @@ function DialogContent({
   isIframe: isIframeProp,
   autoFocus: autoFocusProp,
   allowOverflowDrag: allowOverflowDragProp,
+  closeOnEscape: closeOnEscapeProp,
   onOpenAutoFocus,
   ...props
 }: DialogContentProps) {
@@ -2160,6 +2180,7 @@ function DialogContent({
   }, [isDragging, isResizing, dragStart, resizedSize, initialCapture, resolvedAllowOverflowDrag]);
 
   const resolvedAutoFocus = autoFocusProp ?? parentDialogContext.autoFocus ?? false;
+  const resolvedCloseOnEscape = closeOnEscapeProp ?? parentDialogContext.closeOnEscape ?? true;
 
   return (
     <DialogDepthContext.Provider
@@ -2227,6 +2248,20 @@ function DialogContent({
             onInteractOutside={(event) => {
               event.preventDefault();
               onInteractOutside?.(event);
+            }}
+            onEscapeKeyDown={(event) => {
+              if (
+                !resolvedCloseOnEscape ||
+                isMinimized ||
+                isDragging ||
+                !!isResizing ||
+                (dialogId && getTopOpenDialogId() !== null && getTopOpenDialogId() !== dialogId)
+              ) {
+                event.preventDefault();
+                onEscapeKeyDown?.(event);
+                return;
+              }
+              onEscapeKeyDown?.(event);
             }}
             {...props}
           >

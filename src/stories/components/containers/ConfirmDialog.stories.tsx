@@ -116,6 +116,11 @@ import { Button } from '@uiux/Button';
                   <td>알림 모드 (취소 버튼 숨김)</td>
                 </tr>
                 <tr>
+                  <td>closeOnEscape</td>
+                  <td>boolean</td>
+                  <td>ESC 키 입력으로 다이얼로그 닫기 허용 여부 (기본값: true)</td>
+                </tr>
+                <tr>
                   <td>onConfirm</td>
                   <td>{`() => void | Promise<void>`}</td>
                   <td>확인 버튼 클릭 이벤트</td>
@@ -262,6 +267,11 @@ import { Button } from '@uiux/Button';
       description: '알림 모드(취소 버튼 숨김)',
       table: { category: 'Behavior' },
     },
+    closeOnEscape: {
+      control: 'boolean',
+      description: 'ESC 키로 다이얼로그 닫기 허용 여부 (기본값: true)',
+      table: { category: 'Behavior' },
+    },
     onConfirm: {
       action: 'confirmed',
       description: '확인 버튼 클릭 이벤트',
@@ -284,6 +294,7 @@ import { Button } from '@uiux/Button';
     cancelLabel: '취소',
     tone: 'info',
     alertMode: false,
+    closeOnEscape: true,
   },
 };
 
@@ -295,11 +306,27 @@ export const Default: Story = {
     open: false,
     defaultOpen: false,
   },
-  render: ({ open: _open, defaultOpen: _defaultOpen, onOpenChange: _onOpenChange, ...args }) => {
+  render: ({ open: _open, defaultOpen: _defaultOpen, onOpenChange: _onOpenChange, onConfirm, onCancel, ...args }) => {
     const [open, setOpen] = React.useState(false);
+
+    const handleConfirm = async () => {
+      await onConfirm?.();
+    };
+
+    const handleCancel = () => {
+      onCancel?.();
+    };
+
     return (
       <div className="flex gap-4 items-center">
-        <ConfirmDialog {...args} open={open} onOpenChange={setOpen} trigger={<Button>open</Button>} />
+        <ConfirmDialog
+          {...args}
+          open={open}
+          onOpenChange={setOpen}
+          onConfirm={handleConfirm}
+          onCancel={handleCancel}
+          trigger={<Button>open</Button>}
+        />
         <Button onClick={() => setOpen(true)}>open2</Button>
       </div>
     );

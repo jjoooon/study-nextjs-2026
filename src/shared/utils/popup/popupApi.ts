@@ -190,6 +190,11 @@ export interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   tone?: DialogTone;
+  /**
+   * ESC 키로 다이얼로그 닫기 허용 여부
+   * @default true
+   */
+  closeOnEscape?: boolean;
 }
 
 /**
@@ -200,6 +205,11 @@ export interface AlertDialogProps {
   message?: string;
   buttonText?: string;
   tone?: DialogTone;
+  /**
+   * ESC 키로 다이얼로그 닫기 허용 여부
+   * @default true
+   */
+  closeOnEscape?: boolean;
 }
 
 /**
@@ -212,6 +222,7 @@ interface ConfirmDialogInternalProps {
   cancelLabel?: string;
   tone: DialogTone;
   alertMode?: boolean;
+  closeOnEscape?: boolean;
 }
 
 /**
@@ -223,7 +234,8 @@ function buildConfirmProps(
   tone: DialogTone,
   message?: string,
   alertMode = false,
-  cancelLabel?: string
+  cancelLabel?: string,
+  closeOnEscape?: boolean
 ): ConfirmDialogInternalProps {
   return {
     title,
@@ -232,6 +244,7 @@ function buildConfirmProps(
     ...(cancelLabel !== undefined && { cancelLabel }),
     tone,
     ...(alertMode && { alertMode: true }),
+    ...(closeOnEscape !== undefined && { closeOnEscape }),
   };
 }
 
@@ -261,7 +274,8 @@ export async function confirm(props: ConfirmDialogProps = {}): Promise<boolean> 
     props.tone ?? 'info',
     props.message,
     false,
-    props.cancelText || '취소'
+    props.cancelText || '취소',
+    props.closeOnEscape
   );
 
   return open<boolean, ConfirmDialogInternalProps>(POPUP_TYPES.CONFIRM, confirmProps);
@@ -286,7 +300,9 @@ export async function alert(props: AlertDialogProps = {}): Promise<void> {
     props.buttonText || '확인',
     props.tone ?? 'info',
     props.message,
-    true
+    true,
+    undefined,
+    props.closeOnEscape
   );
 
   return open<void, ConfirmDialogInternalProps>(POPUP_TYPES.ALERT, confirmProps);
