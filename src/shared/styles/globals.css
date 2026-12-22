@@ -979,6 +979,60 @@
     background: #a8a8a8;
     border: 0.4rem solid #ffffff;
   }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-button:single-button:vertical:decrement,
+  ::-webkit-scrollbar-button:single-button:vertical:increment,
+  ::-webkit-scrollbar-button:single-button:horizontal:decrement,
+  ::-webkit-scrollbar-button:single-button:horizontal:increment {
+    display: block;
+    width: 1.5rem;
+    height: 1.5rem;
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 1.4rem 1.4rem;
+  }
+  /* 위쪽(▲) 버튼 */
+  ::-webkit-scrollbar-button:single-button:vertical:decrement {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 3.5L12.25 10H1.75L7 3.5Z' fill='%23c1c1c1'/%3E%3C/svg%3E");
+  }
+  ::-webkit-scrollbar-button:single-button:vertical:decrement:hover {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 3.5L12.25 10H1.75L7 3.5Z' fill='%23a8a8a8'/%3E%3C/svg%3E");
+  }
+  /* 아래쪽(▼) 버튼 */
+  ::-webkit-scrollbar-button:single-button:vertical:increment {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 10.5L1.75 4H12.25L7 10.5Z' fill='%23c1c1c1'/%3E%3C/svg%3E");
+  }
+  ::-webkit-scrollbar-button:single-button:vertical:increment:hover {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M7 10.5L1.75 4H12.25L7 10.5Z' fill='%23a8a8a8'/%3E%3C/svg%3E");
+  }
+  /* 왼쪽(◀) 버튼 */
+  ::-webkit-scrollbar-button:single-button:horizontal:decrement {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 7L10 1.75V12.25L3.5 7Z' fill='%23c1c1c1'/%3E%3C/svg%3E");
+  }
+  ::-webkit-scrollbar-button:single-button:horizontal:decrement:hover {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M3.5 7L10 1.75V12.25L3.5 7Z' fill='%23a8a8a8'/%3E%3C/svg%3E");
+  }
+  /* 오른쪽(▶) 버튼 */
+  ::-webkit-scrollbar-button:single-button:horizontal:increment {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M10.5 7L4 12.25V1.75L10.5 7Z' fill='%23c1c1c1'/%3E%3C/svg%3E");
+  }
+  ::-webkit-scrollbar-button:single-button:horizontal:increment:hover {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M10.5 7L4 12.25V1.75L10.5 7Z' fill='%23a8a8a8'/%3E%3C/svg%3E");
+  }
+  /* 스크롤이 없을 때(비활성 상태) 화살표 버튼 숨김 */
+  ::-webkit-scrollbar-button:single-button:vertical:decrement:disabled,
+  ::-webkit-scrollbar-button:single-button:vertical:increment:disabled,
+  ::-webkit-scrollbar-button:single-button:horizontal:decrement:disabled,
+  ::-webkit-scrollbar-button:single-button:horizontal:increment:disabled {
+    display: none !important;
+    background-image: none !important;
+  }
 
   /* Dialog 스크롤바: 스크롤이 있을 때 마우스 오버 없이도 항상 또렷하게 표시 */
   [data-slot='dialog-section']::-webkit-scrollbar {

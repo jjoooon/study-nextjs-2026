@@ -1338,6 +1338,23 @@
   background: var(--color-gray-30);
   border: 0.4rem solid var(--color-gray-5);
 }
+.ag-theme-alpine ::-webkit-scrollbar-corner,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:vertical:decrement,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:vertical:increment,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:horizontal:increment {
+  background-color: var(--color-gray-5);
+}
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:vertical:decrement:disabled,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:vertical:increment:disabled,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:horizontal:decrement:disabled,
+.ag-theme-alpine ::-webkit-scrollbar-button:single-button:horizontal:increment:disabled,
+.ag-theme-alpine .ag-scrollbar-invisible ::-webkit-scrollbar-button,
+.ag-theme-alpine .ag-scrollbar-invisible::-webkit-scrollbar-button {
+  display: none !important;
+  background-color: transparent !important;
+  background-image: none !important;
+}
 
 .ag-select-list::-webkit-scrollbar,
 .ag-rich-select-popup::-webkit-scrollbar,
@@ -1345,6 +1362,27 @@
 .v109 .ag-rich-select-popup::-webkit-scrollbar {
   width: 1.2rem !important;
   height: 1.2rem !important;
+}
+.ag-select-list::-webkit-scrollbar-button:single-button:vertical:decrement,
+.ag-select-list::-webkit-scrollbar-button:single-button:vertical:increment,
+.ag-select-list::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.ag-select-list::-webkit-scrollbar-button:single-button:horizontal:increment,
+.ag-rich-select-popup::-webkit-scrollbar-button:single-button:vertical:decrement,
+.ag-rich-select-popup::-webkit-scrollbar-button:single-button:vertical:increment,
+.ag-rich-select-popup::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.ag-rich-select-popup::-webkit-scrollbar-button:single-button:horizontal:increment,
+.v109 .ag-select-list::-webkit-scrollbar-button:single-button:vertical:decrement,
+.v109 .ag-select-list::-webkit-scrollbar-button:single-button:vertical:increment,
+.v109 .ag-select-list::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.v109 .ag-select-list::-webkit-scrollbar-button:single-button:horizontal:increment,
+.v109 .ag-rich-select-popup::-webkit-scrollbar-button:single-button:vertical:decrement,
+.v109 .ag-rich-select-popup::-webkit-scrollbar-button:single-button:vertical:increment,
+.v109 .ag-rich-select-popup::-webkit-scrollbar-button:single-button:horizontal:decrement,
+.v109 .ag-rich-select-popup::-webkit-scrollbar-button:single-button:horizontal:increment {
+  width: 1.2rem;
+  height: 1.2rem;
+  background-color: transparent;
+  background-size: 1.1rem 1.1rem;
 }
 .ag-select-list::-webkit-scrollbar-track,
 .ag-rich-select-popup::-webkit-scrollbar-track,
