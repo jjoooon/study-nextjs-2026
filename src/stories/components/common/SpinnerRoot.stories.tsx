@@ -217,6 +217,11 @@ export default function RootLayout({ children }) {
       description: '로딩 인디케이터 숨김 여부 (Store 상태 모킹)',
       table: { category: 'Store Mock State' },
     },
+    allowBackgroundClick: {
+      control: { type: 'boolean' },
+      description: 'true이면 로딩 중에도 뒤쪽(배경) 요소 클릭 허용 (pointer-events: none)',
+      table: { category: 'Props', defaultValue: { summary: 'false' } },
+    },
     texts: {
       control: { type: 'object' },
       description: '순차적으로 교체/롤링되는 여러 텍스트 배열 (HTML 태그 지원)',
@@ -229,6 +234,7 @@ export default function RootLayout({ children }) {
     // message: 'AI가 <span style="color:var(--color-primary-50)">최적의 설계</span>를 찾고있어요!',
     transparentBackground: false,
     hideLoadingIndicator: false,
+    allowBackgroundClick: false,
   },
 };
 
@@ -253,9 +259,9 @@ export const Default: Story = {
       return <Spinner texts={effectiveTexts} />;
     }
     return args.type === 'SpinnerRoot' ? (
-      <SpinnerRoot texts={effectiveTexts} />
+      <SpinnerRoot texts={effectiveTexts} allowBackgroundClick={args.allowBackgroundClick} />
     ) : (
-      <BaseSpinnerRoot texts={effectiveTexts} />
+      <BaseSpinnerRoot texts={effectiveTexts} allowBackgroundClick={args.allowBackgroundClick} />
     );
   },
 };

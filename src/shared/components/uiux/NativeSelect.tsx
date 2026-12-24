@@ -8,7 +8,6 @@ import { UIUXsize } from '@/shared/types/uiTypes';
 import { Typo } from '@atoms';
 import { ErrorMsg } from '@common/ErrorMsg';
 import { MaskingOff, MaskingOn, SelectDropIcon } from '@icons';
-import { Button } from '@uiux/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@uiux/Tooltip';
 
 /**
@@ -373,14 +372,15 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, UINativeSelectProps>(
           )}
         </div>
         {showMaskToggle && (
-          <Button
+          <button
             type="button"
-            variant="none"
-            only="icon"
-            size="xs"
+            data-slot="masking-toggle"
             disabled={isMaskLoading}
             className={cn(
-              'text-[var(--color-gray-60)] hover:text-[var(--color-gray-90)] cursor-pointer shrink-0',
+              'inline-flex items-center justify-center shrink-0 p-0 rounded-[0.3rem] bg-transparent border-none leading-none',
+              'text-[var(--color-gray-60)] hover:text-[var(--color-gray-90)] cursor-pointer disabled:pointer-events-none disabled:opacity-20',
+              'outline-none focus-visible:outline-[0.2rem] focus-visible:outline-solid focus-visible:outline-black focus-visible:outline-offset-[0.1rem] focus-visible:shadow-[0_0_0.6rem_0_rgba(0,0,0,0.28)]! focus-visible:z-20',
+              size === 'lg' ? 'size-[2rem]' : 'size-[1.8rem]',
               !currentMasked && 'pointer-events-none'
             )}
             onMouseDown={(e) => e.preventDefault()}
@@ -395,7 +395,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, UINativeSelectProps>(
             ) : (
               <MaskingOff size={size === 'lg' ? 20 : 18} />
             )}
-          </Button>
+          </button>
         )}
         {isErrorActive && (
           <ErrorMsg aria-live="polite" show={true} position={errorPs} id={errorId}>

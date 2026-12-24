@@ -188,6 +188,8 @@ export interface SpinnerRootProps {
   message?: string | null;
   transparentBackground?: boolean;
   hideLoadingIndicator?: boolean;
+  /** true이면 로딩 중에도 뒤쪽(배경) 요소 클릭 및 상호작용 허용 (pointer-events: none 적용, 기본값: false) */
+  allowBackgroundClick?: boolean;
   texts?: string[];
   interval?: number; // 텍스트 변경 주기 (ms)
 }
@@ -463,6 +465,7 @@ function GlobalSpinnerPortal({
     setIsMounted(true);
   }, []);
 
+  const allowBackgroundClick = props?.allowBackgroundClick ?? false;
   const texts = props?.texts ?? (message ? [message] : undefined);
   const interval = props?.interval ?? 2000;
   const { currentIndex, currentText } = useTextLoop(texts, interval, '조회중입니다.');
@@ -471,11 +474,11 @@ function GlobalSpinnerPortal({
 
   return createPortal(
     <div
-      role="dialog"
-      tabIndex={-1}
+      role={allowBackgroundClick ? 'status' : 'dialog'}
+      tabIndex={allowBackgroundClick ? undefined : -1}
       aria-busy="true"
       aria-label={typeof currentText === 'string' ? currentText : undefined}
-      className="pointer-events-auto"
+      className={allowBackgroundClick ? 'pointer-events-none' : 'pointer-events-auto'}
       style={{
         position: 'fixed',
         inset: 0,
@@ -484,7 +487,7 @@ function GlobalSpinnerPortal({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        pointerEvents: 'auto',
+        pointerEvents: allowBackgroundClick ? 'none' : 'auto',
         ...backgroundStyle,
       }}
     >
