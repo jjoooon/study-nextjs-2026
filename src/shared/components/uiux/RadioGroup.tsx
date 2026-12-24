@@ -101,9 +101,11 @@ const RadioGroupContext = React.createContext<{
 const radioGroupItemVariants = cva(
   `peer transition-[color,background-color,border-color] 
   outline-none
-  focus-visible:outline-[0.1rem]
-  focus-visible:outline-dashed
-  focus-visible:outline-offset-[-0.1rem]
+  focus-visible:outline-[0.2rem]
+  focus-visible:outline-solid
+  focus-visible:outline-black
+  focus-visible:outline-offset-[-0.2rem]
+  focus-visible:shadow-[0_0_0.6rem_0_rgba(0,0,0,0.28)]!
   focus-visible:z-20
   focus-visible:underline
   focus-visible:underline-offset-3
@@ -164,16 +166,11 @@ const radioGroupItemVariants = cva(
         auto: 'w-auto',
       },
       color: {
-        primary:
-          'border-[var(--color-border-gray-light)] hover:border-[var(--color-element-primary)] focus-visible:outline-[var(--color-element-primary)]',
-        info: 'border-[var(--color-border-gray-light)] hover:border-[#006ff2] focus-visible:outline-[#006ff2]',
+        primary: 'border-[var(--color-border-gray-light)] hover:border-[var(--color-element-primary)]',
+        info: 'border-[var(--color-border-gray-light)] hover:border-[#006ff2]',
       },
     },
     compoundVariants: [
-      {
-        variant: ['button', 'noCheckButton', 'chipBox', 'tab', 'folderTab', 'tabBadge'],
-        className: 'data-[state=checked]:focus-visible:outline-white',
-      },
       {
         variant: 'default',
         size: 'lg',
@@ -653,6 +650,7 @@ const RadioGroupItem = React.forwardRef<
       >
         <RadioGroupPrimitive.Item
           ref={ref}
+          data-slot="radio-group-item"
           id={radioId}
           onClick={handleClick}
           className={cn(
@@ -661,7 +659,7 @@ const RadioGroupItem = React.forwardRef<
               ? 'relative whitespace-normal'
               : 'relative whitespace-nowrap',
             isError &&
-              'bg-[var(--color-input-surface-error)]! border-[var(--color-input-border-error)]! border-[0.2rem]! focus-visible:outline-[var(--color-input-border-error)]!',
+              'bg-[var(--color-input-surface-error)]! border-[var(--color-input-border-error)]! border-[0.2rem]! focus-visible:outline-black!',
             isRequired && !isDisabled && 'data-[state=checked]:border-[var(--color-input-border-highlight)]',
             isButton && resolvedSize !== 'xl' && 'pl-[2.2rem]',
             className

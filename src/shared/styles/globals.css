@@ -866,7 +866,7 @@
     box-sizing: border-box;
   }
 
-  *:focus-visible {
+  *:focus-visible:not([data-slot='checkbox']):not([data-slot='radio-group-item']) {
     box-shadow: none !important;
   }
 
