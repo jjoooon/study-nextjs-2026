@@ -406,29 +406,46 @@ const resolveDialogSize = (
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? React.useLayoutEffect : React.useEffect;
 
+type DialogDim = 'dark' | 'transparent' | 'none';
+
 type DialogPredefinedSizeItem = {
   id: string;
   title?: string;
   width?: DialogSizeValue;
   height?: DialogSizeValue;
   isIframe?: boolean;
+  dim?: DialogDim;
 };
 
 const dialogSizesList: DialogPredefinedSizeItem[] = dialogSizesData as DialogPredefinedSizeItem[];
 
 /**
- * dialogSizes.json에서 ID(대소문자 무관)에 매칭되는 크기 및 제목 정보를 반환합니다.
+ * dialogSizes.json에서 ID(대소문자 무관)에 매칭되는 크기, 제목 및 딤 설정 정보를 반환합니다.
  */
 export const getDialogPredefinedSize = (
   id?: string
 ):
-  | { id?: string; title?: string; width?: DialogSizeValue; height?: DialogSizeValue; isIframe?: boolean }
+  | {
+      id?: string;
+      title?: string;
+      width?: DialogSizeValue;
+      height?: DialogSizeValue;
+      isIframe?: boolean;
+      dim?: DialogDim;
+    }
   | undefined => {
   if (!id) return undefined;
   const cleanId = id.trim().toLowerCase();
   const found = dialogSizesList.find((item) => item.id?.trim().toLowerCase() === cleanId);
   if (found) {
-    return { id: found.id, title: found.title, width: found.width, height: found.height, isIframe: found.isIframe };
+    return {
+      id: found.id,
+      title: found.title,
+      width: found.width,
+      height: found.height,
+      isIframe: found.isIframe,
+      dim: found.dim,
+    };
   }
   return undefined;
 };
@@ -1231,12 +1248,14 @@ interface DialogContentProps extends React.ComponentPropsWithoutRef<typeof Dialo
   minimized?: boolean;
   /**
    * 백드롭 딤(Dim) 오버레이 모드 설정
+   * - 지정 시 dialogSizes.json의 dim 설정보다 우선 적용됩니다.
+   * - 미지정 시 현재 화면 ID에 해당하는 dialogSizes.json의 dim 설정을 사용하며, 없으면 'dark'가 기본 적용됩니다.
    * - 'dark': 어두운 반투명 백드롭 오버레이 표시 (기본값)
    * - 'transparent': 클릭 차단용 투명 오버레이 표시
    * - 'none': 백드롭 오버레이를 전혀 렌더링하지 않음
    * @default 'dark'
    */
-  dim?: 'dark' | 'transparent' | 'none';
+  dim?: DialogDim;
   /**
    * iframe 환경일 때 부모 창에 전달할 커스텀 높이 값 (px 또는 rem/string)
    */
@@ -1341,7 +1360,7 @@ function DialogContent({
   onInteractOutside,
   onEscapeKeyDown,
   minimized,
-  dim = 'dark',
+  dim: dimProp,
   iframeHeight,
   popupId,
   isRelative = false,
@@ -1436,9 +1455,25 @@ function DialogContent({
     };
   }, [isSplit]);
 
-  // dim === 'none' 일 때는 Radix 비모달(modal=false) 전환 및 바닥 클릭 가능 처리
+  const contentRef = React.useRef<HTMLDivElement | null>(null);
+  const [containerNode, setContainerNode] = React.useState<HTMLDivElement | null>(null);
+  const handleContentRef = React.useCallback((node: HTMLDivElement | null) => {
+    contentRef.current = node;
+    setContainerNode((prev) => (prev === node ? prev : node));
+  }, []);
+
+  // 화면 ID 기반 dialogSizes.json의 dim 설정 조회 (외부 dim prop이 명시되면 최우선 적용, 없으면 json 설정 -> 기본값 'dark')
+  const resolvedScreenIdForDim =
+    scridProp ||
+    popupId ||
+    getPopupIdFromReactNode(children) ||
+    getPopupIdFromElement(containerNode) ||
+    getCurrentPopupIdFromUrl();
+  const resolvedDim: DialogDim = dimProp ?? getDialogPredefinedSize(resolvedScreenIdForDim)?.dim ?? 'dark';
+
+  // resolvedDim === 'none' 일 때는 Radix 비모달(modal=false) 전환 및 바닥 클릭 가능 처리
   useIsomorphicLayoutEffect(() => {
-    if (dim === 'none') {
+    if (resolvedDim === 'none') {
       setModalOverride?.(false);
       if (typeof document !== 'undefined') {
         const originalPointerEvents = document.body.style.pointerEvents;
@@ -1454,7 +1489,7 @@ function DialogContent({
     } else {
       setModalOverride?.(null);
     }
-  }, [dim, setModalOverride]);
+  }, [resolvedDim, setModalOverride]);
 
   // iframe 환경 검사: iframe prop이 전달된 경우 최우선 적용, 없으면 dialogSizes.json 의 isIframe 설정 기반으로 판별
   const [isIframeState, setIsIframeState] = React.useState(() => {
@@ -1680,12 +1715,6 @@ function DialogContent({
     mouseX: number;
     mouseY: number;
   } | null>(null);
-  const contentRef = React.useRef<HTMLDivElement | null>(null);
-  const [containerNode, setContainerNode] = React.useState<HTMLDivElement | null>(null);
-  const handleContentRef = React.useCallback((node: HTMLDivElement | null) => {
-    contentRef.current = node;
-    setContainerNode((prev) => (prev === node ? prev : node));
-  }, []);
   const prevMinimizedRef = React.useRef(isMinimized);
   const prevPositionBeforeMinimizeRef = React.useRef<{ x: number; y: number } | null>(null);
   const prevIsInitializedBeforeMinimizeRef = React.useRef<boolean>(false);
@@ -2202,9 +2231,9 @@ function DialogContent({
     >
       <DialogSizeContext.Provider value={{ size, initialSectionWidth, isFullSize, isAutoFullWidth }}>
         <DialogPortal data-slot="dialog-portal">
-          {resolvedShowOverlay && dim !== 'none' && !isIframeState && (
+          {resolvedShowOverlay && resolvedDim !== 'none' && !isIframeState && (
             <DialogOverlay
-              dim={dim === 'transparent' ? 'transparent' : 'dark'}
+              dim={resolvedDim === 'transparent' ? 'transparent' : 'dark'}
               style={{ zIndex: overlayZIndex }}
               className={cn(isIframeState && 'is-iframe', overlayClassName)}
               disableMotion={disableOverlayMotion}
@@ -2227,6 +2256,7 @@ function DialogContent({
               (isDragging || !!isResizing) && 'select-none [&_*]:select-none',
               isIframeState && 'is-iframe',
               isHwsfaState && 'is-hwsfa',
+              (resolvedDim === 'none' || resolvedDim === 'transparent') && 'is-line',
               className
             )}
             onOpenAutoFocus={(event) => {
